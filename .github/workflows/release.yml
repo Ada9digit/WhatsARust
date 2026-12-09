@@ -38,6 +38,8 @@ jobs:
           Copy-Item native-host/bin/WhatsAppFloat.Host.exe dist/
           Copy-Item installer/Install-WhatsAppFloat.bat dist/
           Copy-Item installer/Uninstall-WhatsAppFloat.bat dist/
+          Copy-Item installer/Install-WhatsAppFloat.ps1 dist/
+          Copy-Item installer/Uninstall-WhatsAppFloat.ps1 dist/
           Compress-Archive -Path extension/* -DestinationPath dist/WhatsAppFloat-Extension.zip
           Compress-Archive -Path dist/WhatsAppFloat -DestinationPath dist/WhatsAppFloat-Portable-x64.zip
 
@@ -62,4 +64,6 @@ jobs:
             dist/WhatsAppFloat-Extension.zip
             dist/Install-WhatsAppFloat.bat
             dist/Uninstall-WhatsAppFloat.bat
+            dist/Install-WhatsAppFloat.ps1
+            dist/Uninstall-WhatsAppFloat.ps1
             dist/WhatsAppFloat-Portable-x64.zip
