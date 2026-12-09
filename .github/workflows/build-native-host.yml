@@ -6,6 +6,10 @@ on:
     paths:
       - "native-host/**"
       - ".github/workflows/build-native-host.yml"
+  pull_request:
+    paths:
+      - "native-host/**"
+      - ".github/workflows/build-native-host.yml"
 
 permissions:
   contents: read
