@@ -1,0 +1,4 @@
+native-host/bin/
+*.exe
+*.msi
+*.zip
