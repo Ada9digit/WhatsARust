@@ -20,8 +20,8 @@ No SDK, compiler, .NET runtime, AutoHotkey, or Visual C++ Redistributable is req
 
 1. Download and extract `WhatsAppFloat-Portable-x64.zip` from [GitHub Releases](https://github.com/Ada9digit/WhatsAppFloat/releases), or install `WhatsAppFloat-Setup-x64.msi`.
 2. Open the browser extensions page (for example, `chrome://extensions` in Chrome).
-4. Enable **Developer mode**, choose **Load unpacked**, and select the extracted `extension` directory. Record the extension ID displayed by the browser.
-4. Run `Install-WhatsAppFloat.bat` from the extracted portable package, or run `installer\\Install-WhatsAppFloat.bat` from the MSI installation folder, and enter the extension ID. For multiple browsers, enter each extension ID separated by commas.
+3. Enable **Developer mode**, choose **Load unpacked**, and select the `extension` directory. Record the extension ID displayed by the browser.
+4. Run `Install-WhatsAppFloat.bat` from the portable package, or `installer\\Install-WhatsAppFloat.bat` from the MSI installation folder. Enter the extension ID; for multiple browsers, enter each ID separated by commas.
 5. Restart the browser.
 
 The native helper installer registers the Native Messaging host for the current Windows user. The browser extension must be loaded separately because Chromium browsers do not permit a generic batch file to silently install an unpacked extension in an ordinary consumer profile.
