@@ -1,0 +1,65 @@
+name: Build and publish Windows release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile native helper
+        shell: cmd
+        run: |
+          if not exist native-host\bin mkdir native-host\bin
+          cl /nologo /std:c++20 /O2 /EHsc /MT /W4 /DUNICODE /D_UNICODE /Fe:native-host\bin\WhatsAppFloat.Host.exe native-host\WhatsAppFloat.Host.cpp user32.lib
+          if errorlevel 1 exit /b 1
+
+      - name: Stage release package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/WhatsAppFloat/native-host/bin | Out-Null
+          Copy-Item native-host/bin/WhatsAppFloat.Host.exe dist/WhatsAppFloat/native-host/bin/
+          Copy-Item extension dist/WhatsAppFloat/ -Recurse
+          Copy-Item installer dist/WhatsAppFloat/ -Recurse
+          Copy-Item README.md dist/WhatsAppFloat/
+          Copy-Item native-host/bin/WhatsAppFloat.Host.exe dist/
+          Copy-Item installer/Install-WhatsAppFloat.bat dist/
+          Copy-Item installer/Uninstall-WhatsAppFloat.bat dist/
+          Compress-Archive -Path extension/* -DestinationPath dist/WhatsAppFloat-Extension.zip
+          Compress-Archive -Path dist/WhatsAppFloat -DestinationPath dist/WhatsAppFloat-Portable-x64.zip
+
+      - name: Install WiX Toolset
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix
+          wix --version
+
+      - name: Build per-user MSI
+        shell: pwsh
+        run: |
+          wix build installer/WhatsAppFloat.wxs -arch x64 -bindpath AppFiles=dist/WhatsAppFloat -o dist/WhatsAppFloat-Setup-x64.msi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/WhatsAppFloat-Setup-x64.msi
+            dist/WhatsAppFloat.Host.exe
+            dist/WhatsAppFloat-Extension.zip
+            dist/Install-WhatsAppFloat.bat
+            dist/Uninstall-WhatsAppFloat.bat
+            dist/WhatsAppFloat-Portable-x64.zip
