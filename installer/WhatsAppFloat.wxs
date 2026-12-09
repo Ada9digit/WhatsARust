@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="WhatsApp Float"
+           Manufacturer="Ada9digit"
+           Version="3.6.0"
+           UpgradeCode="{A3D64A40-63B0-4F44-A9F4-CA1C4E7A0A36}"
+           Scope="perUser"
+           InstallerVersion="500">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of WhatsApp Float is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="WhatsAppFloat">
+        <Files Include="!(bindpath.AppFiles)\**" />
+      </Directory>
+    </StandardDirectory>
+  </Package>
+</Wix>
