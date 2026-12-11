@@ -83,8 +83,8 @@ jobs:
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m "Build Windows executables [skip ci]"
-            git fetch origin feature/native-runner
-            git rebase origin/feature/native-runner
+            git fetch origin +refs/heads/feature/native-runner:refs/remotes/origin/feature/native-runner
+            git rebase refs/remotes/origin/feature/native-runner
             git push
           }
       - name: Package extension
