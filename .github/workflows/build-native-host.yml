@@ -5,20 +5,20 @@ on:
   push:
     paths:
       - "extension/**"
-      - "native-host/**"
+      - "native-host/WhatsAppFloat.Host.cpp"
       - "installer/**"
       - "README.md"
       - ".github/workflows/build-native-host.yml"
   pull_request:
     paths:
       - "extension/**"
-      - "native-host/**"
+      - "native-host/WhatsAppFloat.Host.cpp"
       - "installer/**"
       - "README.md"
       - ".github/workflows/build-native-host.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -54,6 +54,18 @@ jobs:
           if not exist native-host\bin mkdir native-host\bin
           cl /nologo /std:c++20 /O2 /EHsc /MT /W4 /DUNICODE /D_UNICODE /Fe:native-host\bin\WhatsAppFloat.Host.exe native-host\WhatsAppFloat.Host.cpp user32.lib
           if errorlevel 1 exit /b 1
+      - name: Commit compiled helper for one-file installer
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/browser-companion'
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add native-host/bin/WhatsAppFloat.Host.exe
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Build Windows native helper [skip ci]"
+            git push
+          }
       - name: Package extension
         shell: pwsh
         run: Compress-Archive -Path extension/* -DestinationPath WhatsARusT-Extension.zip
