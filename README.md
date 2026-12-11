@@ -19,7 +19,7 @@ See [rust-servo/README.md](rust-servo/README.md) for Windows x64 build requireme
 
 ## Existing implementations
 
-The repository retains the earlier browser extension/native host and Electron/WhatsApp Web experiments on their existing branches. They are not the architecture target for `feature/native-custom-ui`.
+The repository still contains the earlier browser extension/native host and Electron/WhatsApp Web code under `extension/`, `native-host/`, `installer/`, and `desktop/` for reference. The `feature/native-custom-ui` launcher does not use those components.
 
 ## Security and compatibility
 
