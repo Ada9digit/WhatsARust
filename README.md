@@ -16,13 +16,13 @@ Download and run [Install-WhatsARusT.bat](installer/Install-WhatsARusT.bat). The
 
 `%LOCALAPPDATA%\Programs\WhatsARusT`
 
-No administrator permission or machine-wide installation is required. During setup, the installer opens the browser extensions page. Enable Developer mode, choose **Load unpacked**, select the exact `extension` folder printed by the installer, then paste the extension ID into the installer window so it can register the Native Messaging helper.
+No administrator permission or machine-wide installation is required. During setup, the installer derives the extension ID from the stable public key in `manifest.json` and registers the Native Messaging helper for Brave and Chrome automatically. It then opens the browser extensions page. Enable Developer mode, choose **Load unpacked**, and select the exact `extension` folder printed by the installer. No extension ID copy/paste is required.
 
-The browser requires this one-time manual **Load unpacked** step because an unsigned unpacked extension cannot be silently installed by a normal user-level BAT script. Keep the installed extension folder in place. Restart Brave/Chrome after setup.
+The browser requires this one-time manual **Load unpacked** step because an unsigned unpacked extension cannot be silently installed by a normal user-level BAT script. Keep the installed extension folder in place. After loading it, the extension service worker connects to Native Messaging and the browser launches the helper automatically. The helper remains active while the browser keeps that connection open; it is not intended to be started manually.
 
 ## Always-on-Top behavior
 
-The extension toolbar popup contains a WhatsApp icon and the **WhatsApp Always on Top** toggle. The native helper scans visible top-level windows belonging to supported Chromium browsers and matches windows whose title contains "WhatsApp". It applies `HWND_TOPMOST` while enabled and restores each window's previous topmost state when disabled or when the helper exits. The companion window itself is not the target. The browser must remain running.
+The extension toolbar popup contains a WhatsApp icon and the **WhatsApp Always on Top** toggle. The native helper scans visible top-level windows belonging to supported Chromium browsers every 500 ms and matches windows whose title contains "WhatsApp". It applies `HWND_TOPMOST` while enabled and restores each window's previous topmost state when disabled or when the helper exits. The companion window itself is not the target. The browser must remain running. WhatsApp call pop-out windows are matched only if their browser window title also contains "WhatsApp".
 
 Window matching depends on the browser window title. If a browser version uses a different title for WhatsApp pop-out/call windows, that window may not be detected; verify on the target Windows installation.
 
