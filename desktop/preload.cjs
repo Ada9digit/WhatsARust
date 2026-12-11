@@ -70,7 +70,7 @@ function addStyle() {
       filter: none !important;
     }
     #${MODAL_ID} {
-      position: fixed; inset: 38px 0 0; z-index: 2147483646;
+      position: fixed; inset: 0; z-index: 2147483647;
       display: flex; align-items: center; justify-content: center;
       padding: 24px; box-sizing: border-box; color: #f5f7f8;
       background: rgba(5, 9, 12, .97); font: 14px/1.45 system-ui, sans-serif;
