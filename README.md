@@ -39,7 +39,7 @@ Window matching depends on the browser window title. If a browser version uses a
 
 ## Privacy filter scope and limitations
 
-Privacy filters use CSS selectors against the WhatsApp Web page structure. WhatsApp can change its DOM and `data-testid` attributes, so selector coverage may need maintenance and must be verified against the current WhatsApp Web version. The filters visually blur selected elements; they do not encrypt or delete data, and they do not protect content from screenshots, screen recording, browser extensions with broader access, or the WhatsApp service itself. Notification content rendered outside the WhatsApp Web page is not controlled.
+Privacy filters target chat-list names and avatar containers, the selected conversation title/avatar, message previews, media, and in-chat message text. Hover over a blurred target to reveal it temporarily. Filters use WhatsApp Web DOM selectors and may need maintenance when WhatsApp changes its page structure. They visually obscure content; they do not encrypt or delete data, and they do not protect content from screenshots, screen recording, browser extensions with broader access, or the WhatsApp service itself. Notification content rendered outside the WhatsApp Web page is not controlled.
 
 The extension requests access to `https://web.whatsapp.com/*` so it can apply these filters. It does not extract or transmit page content.
 
