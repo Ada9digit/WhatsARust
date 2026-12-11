@@ -1,0 +1,35 @@
+name: Build Electron desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-electron.yml"
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-electron.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        working-directory: desktop
+        run: npm run check
+      - name: Launch packaging validation
+        working-directory: desktop
+        run: npx electron --version
