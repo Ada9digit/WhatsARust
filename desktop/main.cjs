@@ -1,7 +1,10 @@
 const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell } = require('electron');
 const path = require('node:path');
+const fs = require('node:fs');
+const crypto = require('node:crypto');
 
 const WHATSAPP_URL = 'https://web.whatsapp.com/';
+const PRIVACY_FILE = () => path.join(app.getPath('userData'), 'privacy-settings.json');
 let mainWindow;
 
 function isWhatsAppUrl(value) {
@@ -12,6 +15,89 @@ function isWhatsAppUrl(value) {
     return false;
   }
 }
+
+function readPrivacySettings() {
+  try {
+    const data = JSON.parse(fs.readFileSync(PRIVACY_FILE(), 'utf8'));
+    return {
+      blurEnabled: data.blurEnabled === true,
+      password: data.password && typeof data.password.salt === 'string' && typeof data.password.hash === 'string'
+        ? data.password : null
+    };
+  } catch {
+    return { blurEnabled: false, password: null };
+  }
+}
+
+function writePrivacySettings(settings) {
+  const file = PRIVACY_FILE();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = file + '.tmp';
+  fs.writeFileSync(temporary, JSON.stringify(settings, null, 2), { mode: 0o600 });
+  fs.renameSync(temporary, file);
+}
+
+function senderIsWhatsApp(event) {
+  return isWhatsAppUrl(event.senderFrame?.url || event.sender?.getURL?.() || '');
+}
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return { salt, hash };
+}
+
+function verifyPassword(password, record) {
+  if (typeof password !== 'string' || !record) return false;
+  const actual = crypto.scryptSync(password, record.salt, 64);
+  const expected = Buffer.from(record.hash, 'hex');
+  return expected.length === actual.length && crypto.timingSafeEqual(actual, expected);
+}
+
+ipcMain.handle('privacy:get-state', event => {
+  if (!senderIsWhatsApp(event)) return { blurEnabled: false, hasPassword: false };
+  const settings = readPrivacySettings();
+  return { blurEnabled: settings.blurEnabled, hasPassword: Boolean(settings.password) };
+});
+
+ipcMain.handle('privacy:set-blur', (event, enabled) => {
+  if (!senderIsWhatsApp(event)) return false;
+  const settings = readPrivacySettings();
+  settings.blurEnabled = enabled === true;
+  writePrivacySettings(settings);
+  return settings.blurEnabled;
+});
+
+ipcMain.handle('privacy:set-password', (event, password) => {
+  if (!senderIsWhatsApp(event) || typeof password !== 'string' || password.length < 8 || password.length > 128) return false;
+  const settings = readPrivacySettings();
+  if (settings.password) return false;
+  settings.password = hashPassword(password);
+  writePrivacySettings(settings);
+  return true;
+});
+
+ipcMain.handle('privacy:verify-password', (event, password) => {
+  if (!senderIsWhatsApp(event)) return false;
+  return verifyPassword(password, readPrivacySettings().password);
+});
+
+ipcMain.handle('privacy:change-password', (event, currentPassword, newPassword) => {
+  if (!senderIsWhatsApp(event) || typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) return false;
+  const settings = readPrivacySettings();
+  if (!verifyPassword(currentPassword, settings.password)) return false;
+  settings.password = hashPassword(newPassword);
+  writePrivacySettings(settings);
+  return true;
+});
+
+ipcMain.handle('privacy:remove-password', (event, password) => {
+  if (!senderIsWhatsApp(event)) return false;
+  const settings = readPrivacySettings();
+  if (!verifyPassword(password, settings.password)) return false;
+  settings.password = null;
+  writePrivacySettings(settings);
+  return true;
+});
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -37,11 +123,8 @@ function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (isWhatsAppUrl(url)) {
-      mainWindow.loadURL(url);
-    } else {
-      void shell.openExternal(url);
-    }
+    if (isWhatsAppUrl(url)) mainWindow.loadURL(url);
+    else void shell.openExternal(url);
     return { action: 'deny' };
   });
 
@@ -83,7 +166,6 @@ async function chooseDisplaySource(request, callback) {
 
     const buttons = sources.map(source => source.name.slice(0, 70));
     buttons.push('Cancel');
-
     const { response } = await dialog.showMessageBox(mainWindow, {
       type: 'question',
       title: 'Share your screen',
@@ -112,9 +194,7 @@ async function chooseDisplaySource(request, callback) {
 
 app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-    const origin = webContents.getURL();
-    const allowed = isWhatsAppUrl(origin);
-    callback(allowed && ['media', 'display-capture'].includes(permission));
+    callback(isWhatsAppUrl(webContents.getURL()) && ['media', 'display-capture'].includes(permission));
   });
 
   session.defaultSession.setDisplayMediaRequestHandler(chooseDisplaySource);
