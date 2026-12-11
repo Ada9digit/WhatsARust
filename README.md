@@ -26,6 +26,12 @@ No SDK, compiler, .NET runtime, AutoHotkey, or Visual C++ Redistributable is req
 
 The native helper installer registers the Native Messaging host for the current Windows user. The browser extension must be loaded separately because Chromium browsers do not permit a generic batch file to silently install an unpacked extension in an ordinary consumer profile.
 
+## Frameless desktop app (experimental)
+
+A separate Electron desktop client is available in [`desktop/`](desktop/). It provides a frameless WhatsApp Web window, custom window controls, a screen/window source chooser for WhatsApp's native screen-sharing flow, a local-preview visibility toggle, and a remote-video full-view toggle. See [`desktop/README.md`](desktop/README.md) for setup instructions. The browser extension and native helper remain supported as the existing browser-based mode.
+
+The desktop client is experimental: WhatsApp Web does not publish a stable DOM API for call controls, so preview classification and the screen-share button locator require verification against the current WhatsApp Web UI.
+
 ## Use
 
 1. Open WhatsApp Float from the browser's extension button.
