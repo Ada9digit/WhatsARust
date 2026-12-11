@@ -114,8 +114,7 @@ fn handle_request(stream: &mut TcpStream, topmost: &AtomicBool, pid: u32) -> std
         if request.len() > 8192 || request.windows(4).any(|w| w == b"\r\n\r\n") { break; }
     }
     let text = String::from_utf8_lossy(&request);
-    let mut lines = text.split("\r\n");
-    let mut parts = lines.next().unwrap_or_default().split_whitespace();
+    let mut parts = text.split("\r\n").next().unwrap_or_default().split_whitespace();
     let method = parts.next().unwrap_or_default();
     let path = parts.next().unwrap_or("/");
 
@@ -124,44 +123,57 @@ fn handle_request(stream: &mut TcpStream, topmost: &AtomicBool, pid: u32) -> std
         ("GET", "/app.css") => response(stream, 200, "OK", "text/css; charset=utf-8", APP_CSS),
         ("GET", "/app.js") => response(stream, 200, "OK", "text/javascript; charset=utf-8", APP_JS),
         ("GET", "/api/status") => response(stream, 200, "OK", "application/json", r#"{"app":"WhatsARusT","renderer":"Servo","protocol":"not_configured"}"#),
-        ("POST", "/api/window/minimize") => {
-            window_action(stream, pid, |hwnd| unsafe { ShowWindow(hwnd, SW_MINIMIZE); })
-        }
-        ("POST", "/api/window/close") => {
-            window_action(stream, topmost, |hwnd| unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0); })
-        }
+        ("POST", "/api/window/minimize") => window_response(stream, minimize_window(pid)),
+        ("POST", "/api/window/close") => window_response(stream, close_window(pid)),
         ("POST", "/api/window/topmost") => {
-            let enabled = !topmost.fetch_xor(true, Ordering::SeqCst);
-            window_action(stream, topmost, |hwnd| unsafe {
-                let after = if enabled { HWND_TOPMOST } else { HWND_NOTOPMOST };
-                SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            })
+            let enabled = !topmost.load(Ordering::SeqCst);
+            let result = set_topmost(pid, enabled);
+            if result.is_ok() { topmost.store(enabled, Ordering::SeqCst); }
+            window_response(stream, result)
         }
         _ => response(stream, 404, "Not Found", "text/plain; charset=utf-8", "Not found"),
     }
 }
 
-fn window_action(
-    stream: &mut TcpStream,
-    pid: u32,
-    action: impl FnOnce(NativeHwnd),
-) -> std::io::Result<()> {
-    match current_window(pid) {
-        Ok(hwnd) => {
-            action(hwnd);
-            response(stream, 204, "No Content", "text/plain", "")
-        }
+fn window_response(stream: &mut TcpStream, result: Result<(), &'static str>) -> std::io::Result<()> {
+    match result {
+        Ok(()) => response(stream, 204, "No Content", "text/plain", ""),
         Err(message) => response(stream, 503, "Unavailable", "text/plain; charset=utf-8", message),
     }
 }
 
 #[cfg(windows)]
-type NativeHwnd = HWND;
+fn minimize_window(pid: u32) -> Result<(), &'static str> {
+    with_window(pid, |hwnd| unsafe { ShowWindow(hwnd, SW_MINIMIZE); })
+}
 #[cfg(not(windows))]
-type NativeHwnd = *mut std::ffi::c_void;
+fn minimize_window(_pid: u32) -> Result<(), &'static str> {
+    Err("Native window controls are supported on Windows only")
+}
 
 #[cfg(windows)]
-fn current_window(process_id: u32) -> Result<NativeHwnd, &'static str> {
+fn close_window(pid: u32) -> Result<(), &'static str> {
+    with_window(pid, |hwnd| unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0); })
+}
+#[cfg(not(windows))]
+fn close_window(_pid: u32) -> Result<(), &'static str> {
+    Err("Native window controls are supported on Windows only")
+}
+
+#[cfg(windows)]
+fn set_topmost(pid: u32, enabled: bool) -> Result<(), &'static str> {
+    with_window(pid, |hwnd| unsafe {
+        let after = if enabled { HWND_TOPMOST } else { HWND_NOTOPMOST };
+        SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    })
+}
+#[cfg(not(windows))]
+fn set_topmost(_pid: u32, _enabled: bool) -> Result<(), &'static str> {
+    Err("Native window controls are supported on Windows only")
+}
+
+#[cfg(windows)]
+fn with_window(pid: u32, action: impl FnOnce(HWND)) -> Result<(), &'static str> {
     struct Search { process_id: u32, hwnd: HWND }
     unsafe extern "system" fn visit(hwnd: HWND, data: LPARAM) -> BOOL {
         let search = unsafe { &mut *(data as *mut Search) };
@@ -172,14 +184,11 @@ fn current_window(process_id: u32) -> Result<NativeHwnd, &'static str> {
             0
         } else { 1 }
     }
-    let mut search = Search { process_id, hwnd: std::ptr::null_mut() };
+    let mut search = Search { process_id: pid, hwnd: std::ptr::null_mut() };
     unsafe { EnumWindows(Some(visit), &mut search as *mut Search as LPARAM) };
-    if search.hwnd.is_null() { Err("Application window not found") } else { Ok(search.hwnd) }
-}
-
-#[cfg(not(windows))]
-fn current_window(_process_id: u32) -> Result<NativeHwnd, &'static str> {
-    Err("Native window controls are supported on Windows only")
+    if search.hwnd.is_null() { return Err("Application window not found"); }
+    action(search.hwnd);
+    Ok(())
 }
 
 fn response(
