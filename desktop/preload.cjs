@@ -148,9 +148,15 @@ if (document.readyState === 'loading') {
   initialize();
 }
 
+let refreshPending = false;
 const observer = new MutationObserver(() => {
   if (!document.getElementById(STYLE_ID)) addStyle();
   if (!document.getElementById(BAR_ID)) addToolbar();
-  refreshVideoTargets();
+  if (refreshPending) return;
+  refreshPending = true;
+  setTimeout(() => {
+    refreshPending = false;
+    refreshVideoTargets();
+  }, 150);
 });
 observer.observe(document.documentElement, { childList: true, subtree: true });
