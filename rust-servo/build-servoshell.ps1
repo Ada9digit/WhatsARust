@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 git config --global core.longpaths true
 
-$ServoRoot = Join-Path $env:TEMP "servo-whatsapp-float"
+$ServoRoot = Join-Path $env:TEMP "servo-whatsarust"
 $Patch = Join-Path $PSScriptRoot "patches\servoshell-frameless.patch"
 $Dist = Join-Path $PSScriptRoot "dist"
 
@@ -71,7 +71,7 @@ if (($WindowSource.Split(@($InitialTitle), [System.StringSplitOptions]::None).Le
 }
 $WindowSource = $WindowSource.Replace(
     $InitialTitle,
-    'pub(crate) const INITIAL_WINDOW_TITLE: &str = "WhatsApp Float";'
+    'pub(crate) const INITIAL_WINDOW_TITLE: &str = "WhatsARusT";'
 )
 [System.IO.File]::WriteAllText($HeadedWindowPath, $WindowSource, [System.Text.UTF8Encoding]::new($false))
 

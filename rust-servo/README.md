@@ -1,14 +1,21 @@
-# WhatsApp Float — Rust + Servoshell
+# WhatsARusT — Rust native core and custom UI
 
-This branch replaces the direct Servo embedder proof of concept with the upstream Servoshell desktop runtime. It remains isolated from `main` and from the Electron implementation.
+This branch is the first implementation of the approved architecture: a custom HTML/CSS/JavaScript interface owned by WhatsARusT, hosted by a small Rust launcher, with Servo as the renderer. It does **not** navigate to or embed `web.whatsapp.com`.
+
+## Current milestone
+
+- Rust starts Servoshell and serves the bundled custom UI from a loopback-only HTTP listener.
+- The UI reports native-core status and exposes native minimize, close, and always-on-top controls.
+- The chat list and composer are intentionally inactive. No WhatsApp account, messages, contacts, authentication, or media are fabricated.
+- The WhatsApp protocol adapter is not implemented. The current UI is a shell, not yet a functional messaging client.
+- The previous WhatsApp Web userscript is no longer loaded by this application.
 
 ## Architecture
 
-- `whatsapp-float-servo.exe` is a small Rust launcher and local native-window controller.
-- `dist/servoshell.exe` is built from the pinned Servo source revision.
-- Servoshell owns the browser engine, input dispatch, window/render loop, site storage, and GStreamer media integration.
-- The Servo GUI browser chrome is patched out; the window is frameless and the WhatsApp Float controls are injected by `userscripts/whatsapp-float.js`.
-- A loopback-only HTTP control endpoint on `127.0.0.1:17381` handles drag, minimize, close, and always-on-top. It accepts requests only when the browser Origin is exactly `https://web.whatsapp.com`.
+- `app/`: static HTML, CSS, and JavaScript for the WhatsARusT interface.
+- `src/main.rs`: Rust process launcher, loopback HTTP server, and Windows window controls.
+- `dist/servoshell.exe`: Servo runtime built separately by `build-servoshell.ps1`.
+- The UI and local API are served on an ephemeral `127.0.0.1` port. The server is not bound to the LAN.
 
 ## Build on Windows x64
 
@@ -16,7 +23,7 @@ Prerequisites:
 - Windows 10/11 x64.
 - Visual Studio 2022 C++ build tools, Windows SDK, and C++ ATL.
 - Git, Rust toolchain from `rust-toolchain.toml`, Python 3.12, and `uv`.
-- Servo's Windows build dependencies, including GStreamer. The build script runs Servo's bootstrap step by default.
+- Servo's Windows build dependencies, including GStreamer.
 
 From PowerShell:
 
@@ -24,57 +31,34 @@ From PowerShell:
 cd rust-servo
 .\build-servoshell.ps1
 cargo build --release
-.\target\release\whatsapp-float-servo.exe
+.\target\release\whatsarust.exe
 ```
 
-The first Servo build is large and may take hours. The build script checks out Servo revision:
+The first Servo build is large and may take hours. The build script uses the pinned Servo revision `e202ff6086a60c754818c2c9b7812b41e2e2fe32`, removes Servoshell's browser toolbar, and packages its Windows runtime files.
 
-`e202ff6086a60c754818c2c9b7812b41e2e2fe32`
+## Protocol adapter evaluation
 
-It applies the small frameless UI patch, builds Servoshell with the production profile, and copies the binary and Servo's curated Windows runtime DLLs/plugins into `dist/`. Do not replace the pinned revision without revalidating the patch and command-line options.
+The first candidate is [oxidezap/whatsapp-rust](https://github.com/oxidezap/whatsapp-rust), currently published as version 0.8.0. Its documented API includes QR/pair-code pairing, persistent sessions, encrypted direct/group messaging, media, history sync, and optional VoIP features. It is an unofficial WhatsApp Web protocol implementation, not a Meta-supported SDK.
 
-The CI workflow builds the same Windows package and uploads `whatsapp-float-servo-windows-x64.zip` as an artifact.
+**Windows is currently an unqualified target in the library's own support matrix.** Its maintained native build/test gates cover Linux; the support document explicitly says Windows and macOS have no maintained OS runner. The crate also declares Rust 1.95 as its minimum supported version. Therefore this dependency is not added to the Windows app yet. The next protocol milestone must first prove a Windows x64 compile/link spike, inspect default-feature and storage requirements, then test QR pairing and a controlled send/receive session. VoIP must be assessed separately.
 
-## Controls
+Using an unofficial client may violate Meta's Terms of Service and could result in account suspension. Review the [crate documentation](https://docs.rs/whatsapp-rust/0.8.0/whatsapp_rust/) and [upstream support qualification](https://github.com/oxidezap/whatsapp-rust/blob/main/agent_docs/support.md) before adoption. No credentials should be entered into this prototype.
 
-- **Share**: locates and activates WhatsApp's own screen-share control during a call. It does not fabricate a media stream or bypass WhatsApp's permission flow.
-- **Hide self / Show self**: hides or restores the local video preview element. It does not stop the camera track.
-- **Remote full**: expands the largest detected non-local video element to the viewport.
-- **Blur ON/OFF**: applies privacy blur to selected chat-list, contact, and message-media selectors. Hover reveals blurred content.
-- **Top**: toggles always-on-top.
-- **− / ×**: minimize or close the native window.
-- Drag the empty area of the floating toolbar to move the frameless window.
-
-The privacy and preview toggles persist in WhatsApp Web's local storage. WhatsApp DOM selectors are heuristic and may need updates when WhatsApp changes its interface.
-
-## Compatibility and limitations
-
-This is a Servoshell-based integration, not a claim that WhatsApp Web is fully supported by Servo.
-
-- Servo's WebRTC preferences are enabled at launch; Servoshell is built with its default GStreamer media feature.
-- Camera/microphone permission prompts, actual media capture, WebRTC calls, and screen capture depend on the Servo revision and installed GStreamer runtime.
-- The Share button activates WhatsApp's own UI. If Servo does not implement the required `getDisplayMedia()` path, screen sharing will not work; the button cannot add that engine capability.
-- The local preview detector uses video element mute state and local track settings. It is heuristic.
-- Remote full-view uses the largest detected non-local video element. WhatsApp layout changes can invalidate this heuristic.
-- Password lock from the Electron prototype is not represented as a security feature here. A password prompt stored in page local storage would not be a trustworthy OS-level lock.
-- The loopback control endpoint is restricted by Origin and binds only to localhost. It is not exposed on the LAN.
-- No Chromium, Chrome, Electron, or WebView2 fallback is used.
+Chat sync, message send/receive, attachments, calls, video, and screen sharing are not implemented. Calls and screen sharing remain later milestones because they require a working protocol/session layer and a compatible media stack.
 
 ## Acceptance gates
 
-1. Windows x64 Servoshell build completes and launches the frameless window.
-2. WhatsApp Web renders, accepts mouse/keyboard input, and can log in.
-3. Login/session state survives restart.
-4. Camera and microphone permissions work and a real WhatsApp call connects.
-5. WhatsApp screen sharing works through its native call control.
-6. Hide/show local preview, remote full view, privacy blur, topmost, drag, minimize, and close work during an active call.
+1. Windows x64 build and launch of the custom UI.
+2. Native window controls work in the packaged app.
+3. Protocol adapter selected and reviewed.
+4. Authentication and encrypted session persistence implemented and tested.
+5. Chat sync and send/receive tested against a controlled account.
+6. Media, voice/video calls, and screen sharing assessed as separate capabilities.
 
-Until gates 2–5 pass on a Windows machine with camera, microphone, and a second WhatsApp participant, call and screen-share compatibility must be treated as unverified.
+Do not treat this branch as production-ready until these gates have been tested on Windows.
 
 ## References
 
-- [Servo project structure — Servoshell is the example browser](https://book.servo.org/design-documentation/project-structure.html)
+- [Servo project structure](https://book.servo.org/design-documentation/project-structure.html)
 - [Servoshell command-line options](https://book.servo.org/trying/running-servoshell.html)
 - [Servo Windows build requirements](https://book.servo.org/building/windows.html)
-- [Servo embedding overview and media build notes](https://book.servo.org/embedding/overview.html)
-- [Servo experimental web-platform features](https://book.servo.org/design-documentation/experimental-features.html)
