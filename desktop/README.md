@@ -16,6 +16,14 @@ npm install
 npm start
 ```
 
+Build a Windows x64 installer:
+
+```powershell
+npm run dist
+```
+
+The installer is written to `desktop/dist/`. The GitHub Actions workflow also builds and uploads the installer as an artifact.
+
 ## Features
 
 - Frameless Electron window with draggable title strip and native minimize, maximize/restore, and close actions.
