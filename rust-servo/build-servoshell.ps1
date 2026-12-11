@@ -27,13 +27,31 @@ if ($LASTEXITCODE -ne 0) { throw "Could not checkout pinned Servo revision" }
 git -C $ServoRoot reset --hard $ServoRevision
 if ($LASTEXITCODE -ne 0) { throw "Could not reset Servo source tree" }
 
-$AlreadyPatched = git -C $ServoRoot diff -- ports/servoshell/desktop/gui.rs ports/servoshell/desktop/headed_window.rs
-if (-not $AlreadyPatched) {
-    git -C $ServoRoot apply --check $Patch
-    if ($LASTEXITCODE -ne 0) { throw "Servoshell patch does not apply cleanly" }
-    git -C $ServoRoot apply $Patch
-    if ($LASTEXITCODE -ne 0) { throw "Could not apply Servoshell frameless patch" }
+# Patch the pinned Servo source with exact, validated substitutions. This avoids
+# fragile unified-diff line offsets when upstream changes nearby code.
+$GuiPath = Join-Path $ServoRoot "ports\servoshell\desktop\gui.rs"
+$HeadedWindowPath = Join-Path $ServoRoot "ports\servoshell\desktop\headed_window.rs"
+$GuiSource = [System.IO.File]::ReadAllText($GuiPath)
+$ToolbarCondition = "if !headed_window.is_fullscreen_from_document() {"
+if (($GuiSource.Split(@($ToolbarCondition), [System.StringSplitOptions]::None).Length - 1) -ne 1) {
+    throw "Expected exactly one Servoshell toolbar condition in gui.rs; source layout changed."
 }
+$GuiSource = $GuiSource.Replace(
+    $ToolbarCondition,
+    "if false && !headed_window.is_fullscreen_from_document() {"
+)
+[System.IO.File]::WriteAllText($GuiPath, $GuiSource, [System.Text.UTF8Encoding]::new($false))
+
+$WindowSource = [System.IO.File]::ReadAllText($HeadedWindowPath)
+$InitialTitle = 'pub(crate) const INITIAL_WINDOW_TITLE: &str = "Servo";'
+if (($WindowSource.Split(@($InitialTitle), [System.StringSplitOptions]::None).Length - 1) -ne 1) {
+    throw "Expected exactly one Servoshell initial title in headed_window.rs; source layout changed."
+}
+$WindowSource = $WindowSource.Replace(
+    $InitialTitle,
+    'pub(crate) const INITIAL_WINDOW_TITLE: &str = "WhatsApp Float";'
+)
+[System.IO.File]::WriteAllText($HeadedWindowPath, $WindowSource, [System.Text.UTF8Encoding]::new($false))
 
 if (-not $SkipBootstrap) {
     Push-Location $ServoRoot
