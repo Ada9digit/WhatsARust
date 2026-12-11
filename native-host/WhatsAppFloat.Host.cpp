@@ -15,6 +15,7 @@
 namespace {
 constexpr DWORD kInterval = 600;
 std::atomic<bool> running{true};
+std::atomic<bool> companionTopmost{false};
 std::unordered_map<HWND, bool> originalTopmost;
 
 bool readExact(HANDLE h, void* p, DWORD n, bool eof = false) {
@@ -85,7 +86,8 @@ BOOL CALLBACK collect(HWND hwnd, LPARAM param) {
     int copied = GetWindowTextW(hwnd, title.data(), n + 1);
     if (copied <= 0) return TRUE;
     title.resize(static_cast<size_t>(copied));
-    if (lower(title).find(L"whatsapp") == title.npos) return TRUE;
+    const auto lowered = lower(title);
+    if (lowered.find(L"whatsapp") == title.npos && lowered.find(L"whatsarust") == title.npos) return TRUE;
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
     if (!pid || !supported(processName(pid))) return TRUE;
@@ -111,11 +113,17 @@ void scan() {
     HWND largest = nullptr;
     long long largestArea = -1;
     for (const auto& w : windows) {
+        const auto title = lower(w.title);
+        if (title.find(L"whatsarust") != title.npos) {
+            if (companionTopmost.load()) calls.insert(w.hwnd);
+            continue;
+        }
         if (callTitle(w.title)) calls.insert(w.hwnd);
         else if (w.area > largestArea) { largestArea = w.area; largest = w.hwnd; }
     }
     if (calls.empty() && windows.size() > 1)
-        for (const auto& w : windows) if (w.hwnd != largest) calls.insert(w.hwnd);
+        for (const auto& w : windows)
+            if (w.hwnd != largest && lower(w.title).find(L"whatsarust") == w.title.npos) calls.insert(w.hwnd);
 
     for (auto it = originalTopmost.begin(); it != originalTopmost.end();) {
         if (!calls.contains(it->first)) {
@@ -151,6 +159,8 @@ int main() {
     while (readMessage(in, data)) {
         std::string msg(data.begin(), data.end());
         if (msg.find("\"action\"") != msg.npos && msg.find("\"stop\"") != msg.npos) break;
+        if (msg.find("\"setTopmost\"") != msg.npos)
+            companionTopmost.store(msg.find("\"enabled\":true") != msg.npos);
         if (!sendJson("{\"type\":\"ack\"}")) break;
     }
     running.store(false);

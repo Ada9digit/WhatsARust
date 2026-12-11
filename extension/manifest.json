@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "WhatsApp Floating Window",
-  "version": "3.6.0",
-  "description": "Open WhatsApp Web in a floating window with call-window Always-on-Top through a Windows native helper.",
+  "name": "WhatsARusT",
+  "version": "4.0.0",
+  "description": "A lightweight Windows companion window for WhatsApp Web in Brave and Chrome.",
   "permissions": ["storage", "nativeMessaging"],
-  "background": {"service_worker": "sw.js"},
-  "action": {"default_title": "Open WhatsApp floating window"}
+  "background": { "service_worker": "sw.js" },
+  "action": { "default_title": "Open WhatsARusT" }
 }

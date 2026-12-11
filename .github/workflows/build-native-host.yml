@@ -1,14 +1,20 @@
-name: Build Windows native host
+name: Build Windows companion
 
 on:
   workflow_dispatch:
   push:
     paths:
+      - "extension/**"
       - "native-host/**"
+      - "installer/**"
+      - "README.md"
       - ".github/workflows/build-native-host.yml"
   pull_request:
     paths:
+      - "extension/**"
       - "native-host/**"
+      - "installer/**"
+      - "README.md"
       - ".github/workflows/build-native-host.yml"
 
 permissions:
@@ -19,20 +25,36 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate extension manifest
+        shell: pwsh
+        run: |
+          $manifest = Get-Content extension/manifest.json -Raw | ConvertFrom-Json
+          if ($manifest.manifest_version -ne 3) { throw "Manifest V3 is required." }
+          if (-not (Test-Path extension/app.html)) { throw "Companion UI is missing." }
+      - name: Check JavaScript syntax
+        shell: pwsh
+        run: |
+          node --check extension/sw.js
+          node --check extension/app.js
       - name: Configure MSVC
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Compile native host
+      - name: Compile native helper
         shell: cmd
         run: |
           if not exist native-host\bin mkdir native-host\bin
           cl /nologo /std:c++20 /O2 /EHsc /MT /W4 /DUNICODE /D_UNICODE /Fe:native-host\bin\WhatsAppFloat.Host.exe native-host\WhatsAppFloat.Host.cpp user32.lib
           if errorlevel 1 exit /b 1
-      - name: Upload native host
+      - name: Package extension
+        shell: pwsh
+        run: Compress-Archive -Path extension/* -DestinationPath WhatsARusT-Extension.zip
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: WhatsAppFloat-NativeHost-win-x64
-          path: native-host/bin/WhatsAppFloat.Host.exe
+          name: WhatsARusT-Windows-x64
+          path: |
+            native-host/bin/WhatsAppFloat.Host.exe
+            WhatsARusT-Extension.zip
           if-no-files-found: error
           retention-days: 30

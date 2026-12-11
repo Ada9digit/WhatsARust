@@ -1,55 +1,55 @@
-# WhatsApp Float
+# WhatsARusT
 
-**A desktop-style WhatsApp Web launcher for Windows.** WhatsApp Float opens WhatsApp Web in a dedicated popup window and can keep detected call windows Always-on-Top using a small native Win32 helper.
+**WhatsARusT is a lightweight Windows companion window for WhatsApp Web.** It uses the installed Brave or Chrome process for rendering and browser runtime. It does not bundle Chromium, WebView2, Electron, Servo, .NET, or a JavaScript engine.
 
-It is an alternative way to use **WhatsApp Web**, not a replacement for the WhatsApp service or an independently implemented messaging client. It uses your installed Chromium browser and WhatsApp's web service. It does not require Microsoft Edge, WebView2, .NET, or AutoHotkey.
+## What this build does
 
-## Supported browser targets
+- Opens a dedicated WhatsARusT companion window from the browser extension button.
+- Opens or focuses WhatsApp Web in a separate browser popup.
+- Keeps the companion window above other windows when the optional Windows Native Messaging helper is installed.
+- Automatically applies Always-on-Top to browser windows heuristically identified as WhatsApp call windows.
+- Provides minimize and close controls for the companion window.
+- Keeps the companion UI separate from WhatsApp Web; it does not inject or read message contents, contacts, credentials, or page DOM.
 
-The native helper recognizes Google Chrome, Microsoft Edge, Brave, Vivaldi, Opera / Opera GX, and Chromium process names. Native Messaging registration and extension loading still need verification against each browser build. The project does not bundle a browser engine.
+## Important functional boundary
+
+WhatsARusT currently acts as a companion and launcher, not an independent WhatsApp client. The official WhatsApp Web application remains responsible for sign-in, chats, voice/video calls, screen sharing, camera preview, remote participant display, and WhatsApp privacy controls. These functions are not exposed through a supported public API for personal WhatsApp accounts. Implementing a separate client for them would require an unsupported private protocol or reverse engineering and is not included.
+
+The companion's custom UI does not embed web.whatsapp.com. It launches the official service in a separate browser window. Browser permission prompts for camera, microphone, and screen sharing are handled by Brave/Chrome and WhatsApp Web.
 
 ## Requirements
 
 - Windows 10 or Windows 11, x64
-- A supported Chromium-based browser
+- Current Brave or Google Chrome
 - Internet access and a WhatsApp account
+- Optional: native helper built by GitHub Actions for Windows Always-on-Top integration
 
-No SDK, compiler, .NET runtime, AutoHotkey, or Visual C++ Redistributable is required on the end-user computer when using the prebuilt GitHub Actions binary.
+## Install from source
 
-## Install
+1. Open brave://extensions or chrome://extensions.
+2. Enable Developer mode and choose **Load unpacked**.
+3. Select this repository's extension directory.
+4. Copy the extension ID shown by the browser.
+5. Download the WhatsARusT-Windows-x64 artifact from GitHub Actions, then place WhatsAppFloat.Host.exe at native-host/bin/WhatsAppFloat.Host.exe.
+6. Run installer/Install-WhatsAppFloat.bat, enter the extension ID, and restart the browser.
+7. Click the extension icon to open WhatsARusT. Use **Open WhatsApp Web** to open the official service in its own window.
 
-1. Download and extract `WhatsAppFloat-Portable-x64.zip` from [GitHub Releases](https://github.com/Ada9digit/WhatsAppFloat/releases), or install `WhatsAppFloat-Setup-x64.msi`.
-2. Open the browser extensions page (for example, `chrome://extensions` in Chrome).
-3. Enable **Developer mode**, choose **Load unpacked**, and select the `extension` directory. Record the extension ID displayed by the browser.
-4. Run `Install-WhatsAppFloat.bat` from the portable package, or `installer\\Install-WhatsAppFloat.bat` from the MSI installation folder. Enter the extension ID; for multiple browsers, enter each ID separated by commas.
-5. Restart the browser.
-
-The native helper installer registers the Native Messaging host for the current Windows user. The browser extension must be loaded separately because Chromium browsers do not permit a generic batch file to silently install an unpacked extension in an ordinary consumer profile.
-
-## Use
-
-1. Open WhatsApp Float from the browser's extension button.
-2. Sign in to WhatsApp Web if needed.
-3. The helper monitors matching browser windows and applies Always-on-Top to windows it classifies as call windows.
-
-## Uninstall
-
-Run `Uninstall-WhatsAppFloat.bat`. Remove the extension separately from the browser extensions page.
-
-## Detection limitations
-
-The helper identifies candidate windows using the browser process name and a window title containing `WhatsApp`. Titles containing `call`, `calling`, `voice`, or `video` are treated as call windows. If titles do not distinguish calls, the largest matching window is treated as the chat window and other matching windows as calls. This fallback is heuristic and can misclassify another WhatsApp popup. Verify it with the target browser and WhatsApp version.
-
-The helper restores each tracked window's previous topmost state when it is no longer classified as a call window or when the Native Messaging connection closes. It does not read message contents, contacts, credentials, or page DOM.
+The native helper installer registers the host for Brave, Chrome, Edge, Vivaldi, and Chromium. Extension installation remains a manual browser step.
 
 ## Build
 
-The `Build Windows native host` GitHub Actions workflow compiles the x64 Win32 helper with MSVC and uploads `WhatsAppFloat.Host.exe` as an artifact. The workflow is triggered by changes to `native-host/**` or can be started manually from the Actions tab.
+GitHub Actions builds the native helper with MSVC on windows-latest, validates the extension manifest and JavaScript syntax, and packages the extension. No local compiler or Rust toolchain is required.
 
-## Project status
+Create a version tag such as v4.0.0 to build the Windows release packages. The MSI is a per-user package of the extension and helper files; the browser extension still requires manual loading and native-host registration.
 
-This repository contains source code and a Windows CI build workflow. The native executable is generated by GitHub Actions; it is not committed to the source tree. Browser compatibility, call-window detection, and installation behavior require testing on actual Windows systems before being treated as production-validated.
+## Limitations requiring Windows verification
+
+- Browser popup appearance and focus behavior vary by Brave/Chrome version and profile policy.
+- Always-on-Top call-window detection relies on browser window titles and is heuristic.
+- Native Messaging registration and helper behavior must be verified on the target Windows installation.
+- Closing the browser process stops the companion because the browser supplies its runtime.
+- No independent chat UI, custom call controls, preview blur, remote-video fullscreen, or screen-share controls are implemented in this companion release.
 
 ## License
 
-No license has been declared yet. Until a license is added, the source is published for inspection but is not granted an open-source reuse license.
+See LICENSE.

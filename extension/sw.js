@@ -1,55 +1,87 @@
-const WINDOW_KEY = 'whatsappFloatingWindowId';
-const NATIVE_HOST = 'com.ada9digit.whatsappfloat';
-let nativePort = null;
-let openingWindow = null;
+const APP_KEY = "whatsarustAppWindowId";
+const WA_KEY = "whatsarustWhatsAppWindowId";
+const HOST = "com.ada9digit.whatsappfloat";
+let port = null;
+let opening = null;
 
-function startNativeHost() {
-  if (nativePort) return;
+function connectHost() {
+  if (port) return true;
   try {
-    const port = chrome.runtime.connectNative(NATIVE_HOST);
-    nativePort = port;
+    port = chrome.runtime.connectNative(HOST);
     port.onMessage.addListener(message => {
-      if (message?.type === 'ready') console.info('WhatsApp Float native helper connected.');
+      if (message?.type === "ready") chrome.runtime.sendMessage({ type: "native-status", connected: true }).catch(() => {});
     });
     port.onDisconnect.addListener(() => {
-      const error = chrome.runtime.lastError;
-      nativePort = null;
-      if (error) console.warn('WhatsApp Float native helper disconnected:', error.message);
+      port = null;
+      chrome.runtime.sendMessage({ type: "native-status", connected: false }).catch(() => {});
     });
+    return true;
   } catch (error) {
-    nativePort = null;
-    console.error('Unable to connect to WhatsApp Float native helper:', error);
+    console.warn("WhatsARusT native helper unavailable:", error);
+    port = null;
+    return false;
   }
 }
 
-async function openOrFocusWhatsApp() {
-  if (openingWindow) return openingWindow;
-  openingWindow = (async () => {
-    const stored = await chrome.storage.local.get(WINDOW_KEY);
-    const existingId = stored[WINDOW_KEY];
-    if (existingId !== undefined) {
+async function openApp() {
+  if (opening) return opening;
+  opening = (async () => {
+    const saved = await chrome.storage.local.get(APP_KEY);
+    if (Number.isInteger(saved[APP_KEY])) {
       try {
-        await chrome.windows.update(existingId, {focused: true});
-        startNativeHost();
+        await chrome.windows.update(saved[APP_KEY], { focused: true });
+        connectHost();
         return;
-      } catch {
-        await chrome.storage.local.remove(WINDOW_KEY);
-      }
+      } catch { await chrome.storage.local.remove(APP_KEY); }
     }
     const win = await chrome.windows.create({
-      url: 'https://web.whatsapp.com/', type: 'popup', focused: true,
-      width: 1100, height: 800
+      url: chrome.runtime.getURL("app.html"), type: "popup", focused: true,
+      width: 440, height: 760
     });
-    if (win.id !== undefined) await chrome.storage.local.set({[WINDOW_KEY]: win.id});
-    startNativeHost();
+    if (Number.isInteger(win.id)) await chrome.storage.local.set({ [APP_KEY]: win.id });
+    connectHost();
   })();
-  try { await openingWindow; }
-  catch (error) { console.error('Unable to open WhatsApp floating window:', error); }
-  finally { openingWindow = null; }
+  try { await opening; } finally { opening = null; }
 }
 
-chrome.action.onClicked.addListener(() => void openOrFocusWhatsApp());
-chrome.windows.onRemoved.addListener(async windowId => {
-  const stored = await chrome.storage.local.get(WINDOW_KEY);
-  if (stored[WINDOW_KEY] === windowId) await chrome.storage.local.remove(WINDOW_KEY);
+async function openWhatsApp() {
+  const saved = await chrome.storage.local.get(WA_KEY);
+  if (Number.isInteger(saved[WA_KEY])) {
+    try { await chrome.windows.update(saved[WA_KEY], { focused: true }); return; }
+    catch { await chrome.storage.local.remove(WA_KEY); }
+  }
+  const win = await chrome.windows.create({
+    url: "https://web.whatsapp.com/", type: "popup", focused: true,
+    width: 1180, height: 820
+  });
+  if (Number.isInteger(win.id)) await chrome.storage.local.set({ [WA_KEY]: win.id });
+}
+
+chrome.action.onClicked.addListener(() => void openApp());
+
+chrome.runtime.onMessage.addListener((message, _sender, respond) => {
+  if (message?.type === "open-whatsapp") {
+    openWhatsApp().then(() => respond({ ok: true }))
+      .catch(error => respond({ ok: false, error: error.message }));
+    return true;
+  }
+  if (message?.type === "native-topmost") {
+    const connected = connectHost();
+    if (connected && port) port.postMessage({ action: "setTopmost", enabled: Boolean(message.enabled) });
+    respond({ connected });
+    return false;
+  }
+  if (message?.type === "get-status") {
+    respond({ nativeConnected: Boolean(port) });
+    return false;
+  }
+  return false;
+});
+
+chrome.windows.onRemoved.addListener(async id => {
+  const saved = await chrome.storage.local.get([APP_KEY, WA_KEY]);
+  const changes = {};
+  if (saved[APP_KEY] === id) changes[APP_KEY] = null;
+  if (saved[WA_KEY] === id) changes[WA_KEY] = null;
+  if (Object.keys(changes).length) await chrome.storage.local.set(changes);
 });

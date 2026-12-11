@@ -1,0 +1,10 @@
+const $=id=>document.getElementById(id);
+const launch=$("open-whatsapp"),status=$("launch-status"),topmost=$("topmost");
+function nativeStatus(connected){$("native-state").textContent=connected?"Connected":"Unavailable";$("native-state").classList.toggle("connected",connected);$("native-description").textContent=connected?"Windows helper is active.":"Install the Windows helper to enable Always on top.";topmost.disabled=!connected}
+const send=message=>chrome.runtime.sendMessage(message);
+launch.addEventListener("click",async()=>{launch.disabled=true;status.textContent="Opening WhatsApp Web…";try{const result=await send({type:"open-whatsapp"});if(!result?.ok)throw new Error(result?.error||"Unable to open WhatsApp Web.");status.textContent="WhatsApp Web opened in a separate browser window."}catch(error){status.textContent=error.message||"Unable to open WhatsApp Web."}finally{launch.disabled=false}});
+topmost.addEventListener("change",async()=>{try{const result=await send({type:"native-topmost",enabled:topmost.checked});if(!result?.connected){topmost.checked=false;status.textContent="Native helper unavailable. Install it and restart the browser."}else await chrome.storage.local.set({whatsarustTopmost:topmost.checked})}catch{topmost.checked=false;status.textContent="Could not contact the Windows helper."}});
+$("minimize").addEventListener("click",async()=>{const win=await chrome.windows.getCurrent();if(Number.isInteger(win.id))await chrome.windows.update(win.id,{state:"minimized"})});
+$("close").addEventListener("click",async()=>{const win=await chrome.windows.getCurrent();if(Number.isInteger(win.id))await chrome.windows.remove(win.id)});
+chrome.runtime.onMessage.addListener(message=>{if(message?.type==="native-status")nativeStatus(Boolean(message.connected))});
+(async()=>{try{const result=await send({type:"get-status"});nativeStatus(Boolean(result?.nativeConnected));const saved=await chrome.storage.local.get("whatsarustTopmost");topmost.checked=Boolean(saved.whatsarustTopmost);if(topmost.checked&&result?.nativeConnected)await send({type:"native-topmost",enabled:true})}catch{nativeStatus(false)}})();
