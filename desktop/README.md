@@ -31,6 +31,14 @@ The installer is written to `desktop/dist/`. The GitHub Actions workflow also bu
 - Screen sharing is requested through WhatsApp's own call controls. Electron supplies a native source chooser for the display-capture request and only grants the selected screen/window.
 - Local preview visibility toggle. This changes preview visibility only; it does not stop the local camera track.
 - Remote video full-view toggle using a best-effort DOM classification heuristic.
+- Privacy blur for chat-list rows (names and message previews), conversation-header names, contact photos, and media in the message panel. Hovering a blurred target reveals it temporarily.
+- Optional password lock. The password is hashed locally with Node.js scrypt and stored in the app's user-data directory; it is never stored as plaintext or transmitted to a server. A configured lock is shown on app startup.
+
+## Privacy behavior and limits
+
+Privacy blur is a visual shoulder-surfing aid, not encryption or access control for WhatsApp data. It uses WhatsApp Web DOM selectors, which are not a stable public API; a WhatsApp UI update may require selector changes. Hover reveal is intentional and means anyone controlling the pointer can reveal a blurred target. The password lock overlays the app UI; it does not lock the Windows account or protect data from a person with access to the same Windows user profile or application files.
+
+The desktop client adds no analytics, telemetry, or tracking endpoint. WhatsApp Web itself continues to communicate with WhatsApp under its own privacy policy. Local settings are stored in the Electron app's user-data directory.
 
 ## Limitations
 
