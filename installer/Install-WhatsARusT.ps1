@@ -12,7 +12,7 @@ try {
     if (-not $source) { throw 'GitHub source archive could not be extracted.' }
     $extensionDir = Join-Path $installDir 'extension'
     if (Test-Path $extensionDir) { Remove-Item $extensionDir -Recurse -Force }
-    Copy-Item -LiteralPath (Join-Path $source 'extension') -Destination $installDir -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $source.FullName 'extension') -Destination $installDir -Recurse -Force
     $hostSource = Join-Path $source.FullName 'native-host\bin\WhatsAppFloat.Host.exe'
     if (-not (Test-Path -LiteralPath $hostSource)) { throw 'Windows native helper was not found in the GitHub package.' }
     $hostDir = Join-Path $installDir 'native-host'
