@@ -2,6 +2,17 @@
 
 **WhatsARusT is a lightweight Windows companion and browser extension for WhatsApp Web.** It uses the installed Brave or Chrome process for rendering and browser runtime. It does not bundle Chromium, WebView2, Electron, Servo, .NET, or a JavaScript engine.
 
+## Quick install
+
+Download the [Windows BAT installer](installer/Install-WhatsARusT.bat), then run these commands in Command Prompt:
+
+```cmd
+curl.exe -L -o Install-WhatsARusT.bat "https://raw.githubusercontent.com/Ada9digit/WhatsARust/feature/browser-companion/installer/Install-WhatsARusT.bat"
+Install-WhatsARusT.bat
+```
+
+The installer places files under `%LOCALAPPDATA%\Programs\WhatsARusT`. No administrator permission is required. Follow the one-time **Load unpacked** step shown by the installer.
+
 ## What this build does
 
 - Provides a browser-toolbar popup with a WhatsApp-marked **WhatsApp Always on Top** toggle.
