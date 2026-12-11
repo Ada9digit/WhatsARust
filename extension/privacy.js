@@ -30,7 +30,7 @@
   style.textContent = `
     /* Only blur the chat-list title and the explicit conversation title. */
     html.war-hide-contact-names #pane-side [data-testid="cell-frame-title"],
-    html.war-hide-contact-names header [data-testid="conversation-info-header"] [title] {
+    html.war-hide-contact-names header [data-testid="conversation-info-header"] span[dir="auto"][title] {
       filter: blur(7px) !important;
     }
 
@@ -60,7 +60,7 @@
 
     /* Hover over blurred content to reveal it temporarily. */
     html.war-hide-contact-names #pane-side [data-testid="cell-frame-title"]:hover,
-    html.war-hide-contact-names header [data-testid="conversation-info-header"] [title]:hover,
+    html.war-hide-contact-names header [data-testid="conversation-info-header"] span[dir="auto"][title]:hover,
     html.war-hide-contact-photos #pane-side [data-testid="cell-frame-avatar"]:hover,
     html.war-hide-contact-photos #pane-side [data-testid="avatar"]:hover,
     html.war-hide-contact-photos header [data-testid="conversation-info-header"] [data-testid="avatar"]:hover,
