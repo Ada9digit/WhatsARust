@@ -1,55 +1,67 @@
-# WhatsApp Float
+# WhatsARusT
 
-**A desktop-style WhatsApp Web launcher for Windows.** WhatsApp Float opens WhatsApp Web in a dedicated popup window and can keep detected call windows Always-on-Top using a small native Win32 helper.
+**WhatsARusT is a lightweight Windows companion and browser extension for WhatsApp Web.** It uses the installed Brave or Chrome process for rendering and browser runtime. It does not bundle Chromium, WebView2, Electron, Servo, .NET, or a JavaScript engine.
 
-It is an alternative way to use **WhatsApp Web**, not a replacement for the WhatsApp service or an independently implemented messaging client. It uses your installed Chromium browser and WhatsApp's web service. It does not require Microsoft Edge, WebView2, .NET, or AutoHotkey.
+## Quick install
 
-## Supported browser targets
+Download the [Windows BAT installer](installer/Install-WhatsARusT.bat), then run these commands in Command Prompt:
 
-The native helper recognizes Google Chrome, Microsoft Edge, Brave, Vivaldi, Opera / Opera GX, and Chromium process names. Native Messaging registration and extension loading still need verification against each browser build. The project does not bundle a browser engine.
+```cmd
+curl.exe -L -o Install-WhatsARusT.bat "https://raw.githubusercontent.com/Ada9digit/WhatsARust/feature/browser-companion/installer/Install-WhatsARusT.bat"
+Install-WhatsARusT.bat
+```
+
+The installer places files under `%LOCALAPPDATA%\Programs\WhatsARusT`. No administrator permission is required. Follow the one-time **Load unpacked** step shown by the installer.
+
+## What this build does
+
+- Provides a browser-toolbar popup with a WhatsApp-marked **WhatsApp Always on Top** toggle.
+- Uses a small Windows Native Messaging helper to apply the Windows topmost window flag to browser windows whose title identifies WhatsApp.
+- The companion dashboard remains available for opening WhatsApp Web and controlling five independent privacy filters: contact names, contact photos, media, chat-list message previews, and in-chat message text.
+- Saves privacy and Always-on-Top toggle states in browser extension storage.
+- Keeps the companion dashboard separate from WhatsApp Web; the dashboard is not required to remain open for the browser extension's Always-on-Top control.
+
+## First-run setup
+
+The BAT downloads the PowerShell installer and current branch package from this repository. It installs under `%LOCALAPPDATA%\Programs\WhatsARusT` and requires no administrator permission.
+
+The installer derives the extension ID from the stable public key in `manifest.json` and registers the Native Messaging helper for Brave and Chrome automatically. It then opens the browser extensions page. Enable Developer mode, choose **Load unpacked**, and select the exact `extension` folder printed by the installer. No extension ID copy/paste is required.
+
+The browser requires this one-time manual **Load unpacked** step because an unsigned unpacked extension cannot be silently installed by a normal user-level BAT script. Keep the installed extension folder in place. After loading it, the extension service worker connects to Native Messaging and the browser launches the helper automatically. The helper remains active while the browser keeps that connection open; it is not intended to be started manually.
+
+## Always-on-Top behavior
+
+The extension toolbar popup contains a WhatsApp icon and the **WhatsApp Always on Top** toggle. The native helper scans visible top-level windows belonging to supported Chromium browsers every 500 ms and matches windows whose title contains "WhatsApp". It applies `HWND_TOPMOST` while enabled and restores each window's previous topmost state when disabled or when the helper exits. The companion window itself is not the target. The browser must remain running. WhatsApp call pop-out windows are matched only if their browser window title also contains "WhatsApp".
+
+Window matching depends on the browser window title. If a browser version uses a different title for WhatsApp pop-out/call windows, that window may not be detected; verify on the target Windows installation.
+
+## Privacy filter scope and limitations
+
+Privacy filters target chat-list names and avatar containers, the selected conversation title/avatar, message previews, media, and in-chat message text. Hover over a blurred target to reveal it temporarily. Filters use WhatsApp Web DOM selectors and may need maintenance when WhatsApp changes its page structure. They visually obscure content; they do not encrypt or delete data, and they do not protect content from screenshots, screen recording, browser extensions with broader access, or the WhatsApp service itself. Notification content rendered outside the WhatsApp Web page is not controlled.
+
+The extension requests access to `https://web.whatsapp.com/*` so it can apply these filters. It does not extract or transmit page content.
 
 ## Requirements
 
 - Windows 10 or Windows 11, x64
-- A supported Chromium-based browser
+- Current Brave or Google Chrome
 - Internet access and a WhatsApp account
 
-No SDK, compiler, .NET runtime, AutoHotkey, or Visual C++ Redistributable is required on the end-user computer when using the prebuilt GitHub Actions binary.
+## Build and validation
 
-## Install
+GitHub Actions builds the native helper with MSVC on `windows-latest`, validates the extension manifest and JavaScript syntax, and packages the extension. No local compiler or Rust toolchain is required.
 
-1. Download and extract `WhatsAppFloat-Portable-x64.zip` from [GitHub Releases](https://github.com/Ada9digit/WhatsAppFloat/releases), or install `WhatsAppFloat-Setup-x64.msi`.
-2. Open the browser extensions page (for example, `chrome://extensions` in Chrome).
-3. Enable **Developer mode**, choose **Load unpacked**, and select the `extension` directory. Record the extension ID displayed by the browser.
-4. Run `Install-WhatsAppFloat.bat` from the portable package, or `installer\\Install-WhatsAppFloat.bat` from the MSI installation folder. Enter the extension ID; for multiple browsers, enter each ID separated by commas.
-5. Restart the browser.
+## Functional boundary
 
-The native helper installer registers the Native Messaging host for the current Windows user. The browser extension must be loaded separately because Chromium browsers do not permit a generic batch file to silently install an unpacked extension in an ordinary consumer profile.
+WhatsARusT is a companion and launcher, not an independent WhatsApp client. The official WhatsApp Web application remains responsible for sign-in, chats, voice/video calls, screen sharing, camera preview, and remote participant display. WhatsApp does not expose a supported public API for implementing a separate personal-account client.
 
-## Use
+## Limitations requiring Windows verification
 
-1. Open WhatsApp Float from the browser's extension button.
-2. Sign in to WhatsApp Web if needed.
-3. The helper monitors matching browser windows and applies Always-on-Top to windows it classifies as call windows.
-
-## Uninstall
-
-Run `Uninstall-WhatsAppFloat.bat`. Remove the extension separately from the browser extensions page.
-
-## Detection limitations
-
-The helper identifies candidate windows using the browser process name and a window title containing `WhatsApp`. Titles containing `call`, `calling`, `voice`, or `video` are treated as call windows. If titles do not distinguish calls, the largest matching window is treated as the chat window and other matching windows as calls. This fallback is heuristic and can misclassify another WhatsApp popup. Verify it with the target browser and WhatsApp version.
-
-The helper restores each tracked window's previous topmost state when it is no longer classified as a call window or when the Native Messaging connection closes. It does not read message contents, contacts, credentials, or page DOM.
-
-## Build
-
-The `Build Windows native host` GitHub Actions workflow compiles the x64 Win32 helper with MSVC and uploads `WhatsAppFloat.Host.exe` as an artifact. The workflow is triggered by changes to `native-host/**` or can be started manually from the Actions tab.
-
-## Project status
-
-This repository contains source code and a Windows CI build workflow. The native executable is generated by GitHub Actions; it is not committed to the source tree. Browser compatibility, call-window detection, and installation behavior require testing on actual Windows systems before being treated as production-validated.
+- Browser popup appearance and focus behavior vary by Brave/Chrome version and profile policy.
+- The Always-on-Top helper identifies WhatsApp windows by browser title; call-window title variants need verification.
+- Native Messaging registration and helper behavior must be verified on the target Windows installation.
+- Privacy selectors must be checked against the current WhatsApp Web DOM.
 
 ## License
 
-No license has been declared yet. Until a license is added, the source is published for inspection but is not granted an open-source reuse license.
+See LICENSE.

@@ -1,9 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "WhatsApp Floating Window",
-  "version": "3.6.0",
-  "description": "Open WhatsApp Web in a floating window with call-window Always-on-Top through a Windows native helper.",
+  "name": "WhatsARusT",
+  "version": "4.1.1",
+  "description": "A lightweight Windows companion for WhatsApp Web with privacy filters and Always-on-Top controls.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu1VLINHcpxkXwMdlaeUrRFJ+gBFH33HTk3xthov99qSeIboyt98UPTPXJTacKUW892/3TL2zo3K9YTSekxnjjJz6phDQ+Kpr3FQ2X9ZE3HnpKxJTl2FZ1G3OfEXRUCfr9C7wy92sA9sY06DDwZeU+yyTkFcJXFAzquY1hodt3CQP0CHs3irHLRMaeb66jpLpcuQr67oF34xpeJElZIbsri+ipHv7vzHhDDTwLLt3BK7dOeOy5nysCGQMDHWMKaFZjG2XR14C2dJBHVVKg7tKhb6KDnxajkt9n4p5oe3Nbr5rpeL4/Pzdp8LoNfHCbyHcK8rU3fnRJe5Cq9u4q6LxuwIDAQAB",
   "permissions": ["storage", "nativeMessaging"],
-  "background": {"service_worker": "sw.js"},
-  "action": {"default_title": "Open WhatsApp floating window"}
+  "host_permissions": ["https://web.whatsapp.com/*"],
+  "icons": { "48": "icons/whatsapp-48.png" },
+  "action": {
+    "default_title": "WhatsARusT - WhatsApp Always on Top",
+    "default_icon": { "16": "icons/whatsapp-48.png", "32": "icons/whatsapp-48.png" },
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [{
+    "matches": ["https://web.whatsapp.com/*"],
+    "js": ["privacy.js"],
+    "run_at": "document_start"
+  }],
+  "background": { "service_worker": "sw.js" }
 }
