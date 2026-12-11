@@ -37,6 +37,31 @@
       <span id="native-state" class="state">Checking</span>
     </div>
   </section>
+  <section class="panel privacy-panel">
+    <div class="heading"><h2>Privacy controls</h2><span class="tag">Independent toggles</span></div>
+    <p class="panel-intro">Blur selected information in the WhatsApp Web window. Changes are saved automatically.</p>
+    <div class="setting">
+      <div><strong>Contact names</strong><p>Blur names in the chat list and conversation header.</p></div>
+      <label class="switch"><input data-privacy="contactNames" type="checkbox" aria-label="Blur contact names"><span></span></label>
+    </div>
+    <div class="setting">
+      <div><strong>Contact photos</strong><p>Blur contact and group profile images.</p></div>
+      <label class="switch"><input data-privacy="contactPhotos" type="checkbox" aria-label="Blur contact photos"><span></span></label>
+    </div>
+    <div class="setting">
+      <div><strong>Media</strong><p>Blur images, video, and media previews in chats.</p></div>
+      <label class="switch"><input data-privacy="media" type="checkbox" aria-label="Blur media"><span></span></label>
+    </div>
+    <div class="setting">
+      <div><strong>Message preview</strong><p>Blur message snippets in the chat list.</p></div>
+      <label class="switch"><input data-privacy="messagePreview" type="checkbox" aria-label="Blur message previews"><span></span></label>
+    </div>
+    <div class="setting">
+      <div><strong>In-chat messages</strong><p>Blur message text inside open conversations.</p></div>
+      <label class="switch"><input data-privacy="inChatMessages" type="checkbox" aria-label="Blur in-chat messages"><span></span></label>
+    </div>
+    <p id="privacy-status" class="privacy-status" role="status" aria-live="polite">Privacy settings are off.</p>
+  </section>
   <section class="panel">
     <div class="heading"><h2>Runtime status</h2><span class="tag">Browser-powered</span></div>
     <ul class="runtime">
@@ -46,8 +71,8 @@
     </ul>
   </section>
   <aside class="notice">
-    <strong>Service boundary</strong>
-    <p>Chats, sign-in, calls, screen sharing, camera preview and privacy controls remain in the official WhatsApp Web window. WhatsApp provides no supported public API for a third-party personal-account client. This companion does not read messages or credentials.</p>
+    <strong>Privacy scope</strong>
+    <p>Privacy filters are applied by the browser extension to the WhatsApp Web page. WhatsApp may change its page structure, so selectors can require maintenance. These visual filters do not protect content from screenshots, browser extensions with broader access, or the WhatsApp service itself. Notification content outside the page is not controlled.</p>
   </aside>
 </main>
 <footer><span>WhatsARusT 4.0.0</span><span>Installed browser runtime</span></footer>

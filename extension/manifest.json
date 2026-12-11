@@ -4,6 +4,14 @@
   "version": "4.0.0",
   "description": "A lightweight Windows companion window for WhatsApp Web in Brave and Chrome.",
   "permissions": ["storage", "nativeMessaging"],
+  "host_permissions": ["https://web.whatsapp.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["privacy.js"],
+      "run_at": "document_start"
+    }
+  ],
   "background": { "service_worker": "sw.js" },
   "action": { "default_title": "Open WhatsARusT" }
 }
