@@ -25,18 +25,24 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate extension manifest
+      - name: Validate extension manifest and installer scripts
         shell: pwsh
         run: |
           $manifest = Get-Content extension/manifest.json -Raw | ConvertFrom-Json
           if ($manifest.manifest_version -ne 3) { throw "Manifest V3 is required." }
+          if ($manifest.action.default_popup -ne "popup.html") { throw "Toolbar popup is missing." }
           if (-not (Test-Path extension/app.html)) { throw "Companion UI is missing." }
           if (-not (Test-Path extension/privacy.js)) { throw "Privacy content script is missing." }
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/installer/Install-WhatsARusT.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count) { throw ($errors | Out-String) }
       - name: Check JavaScript syntax
         shell: pwsh
         run: |
           node --check extension/sw.js
-          node --check extension/app.js\n          node --check extension/popup.js
+          node --check extension/app.js
+          node --check extension/popup.js
           node --check extension/privacy.js
       - name: Configure MSVC
         uses: ilammy/msvc-dev-cmd@v1
