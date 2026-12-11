@@ -12,9 +12,9 @@ use std::time::Duration;
 use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
 #[cfg(windows)]
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, SetWindowPos,
-    ShowWindow, HWND_NOTOPMOST, HWND_TOPMOST, SW_MINIMIZE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_NOACTIVATE, WM_CLOSE,
+    EnumWindows, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, ReleaseCapture,
+    SendMessageW, SetWindowPos, ShowWindow, HTCAPTION, HWND_NOTOPMOST, HWND_TOPMOST,
+    SW_MINIMIZE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOACTIVATE, WM_CLOSE, WM_NCLBUTTONDOWN,
 };
 
 const INDEX_HTML: &str = include_str!("../app/index.html");
@@ -153,6 +153,7 @@ fn handle_request(
         ("GET", "/api/status") => response(stream, 200, "OK", "application/json", r#"{"app":"WhatsARusT","renderer":"Servo","protocol":"not_configured"}"#),
         ("POST", "/api/window/minimize") => window_response(stream, minimize_window(pid)),
         ("POST", "/api/window/close") => window_response(stream, close_window(pid)),
+        ("POST", "/api/window/drag") => window_response(stream, begin_window_drag(pid)),
         ("POST", "/api/window/topmost") => {
             let enabled = !topmost.load(Ordering::SeqCst);
             let result = set_topmost(pid, enabled);
@@ -185,6 +186,18 @@ fn close_window(pid: u32) -> Result<(), &'static str> {
 }
 #[cfg(not(windows))]
 fn close_window(_pid: u32) -> Result<(), &'static str> {
+    Err("Native window controls are supported on Windows only")
+}
+
+#[cfg(windows)]
+fn begin_window_drag(pid: u32) -> Result<(), &'static str> {
+    with_window(pid, |hwnd| unsafe {
+        ReleaseCapture();
+        SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
+    })
+}
+#[cfg(not(windows))]
+fn begin_window_drag(_pid: u32) -> Result<(), &'static str> {
     Err("Native window controls are supported on Windows only")
 }
 
