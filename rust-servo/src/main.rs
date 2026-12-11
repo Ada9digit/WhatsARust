@@ -27,6 +27,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let address = listener.local_addr()?;
     let app_url = format!("http://{address}/");
+    let expected_host = address.to_string();
+    let expected_origin = format!("http://{address}");
     let topmost = Arc::new(AtomicBool::new(false));
 
     let mut command = Command::new(&shell);
@@ -43,7 +45,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let server_topmost = Arc::clone(&topmost);
     thread::Builder::new()
         .name("whatsarust-local-app".into())
-        .spawn(move || server(listener, server_topmost, pid))?;
+        .spawn(move || server(listener, server_topmost, pid, expected_host, expected_origin))?;
     let status = child.wait()?;
     if !status.success() {
         return Err(format!("Servoshell exited with status {status}").into());
@@ -90,7 +92,13 @@ fn configure_gstreamer(command: &mut Command, root: &Path) {
     }
 }
 
-fn server(listener: TcpListener, topmost: Arc<AtomicBool>, pid: u32) {
+fn server(
+    listener: TcpListener,
+    topmost: Arc<AtomicBool>,
+    pid: u32,
+    expected_host: String,
+    expected_origin: String,
+) {
     for incoming in listener.incoming() {
         let (mut stream, _) = match incoming {
             Ok(connection) => connection,
@@ -98,12 +106,18 @@ fn server(listener: TcpListener, topmost: Arc<AtomicBool>, pid: u32) {
         };
         let state = Arc::clone(&topmost);
         let _ = thread::Builder::new().name("whatsarust-http".into()).spawn(move || {
-            let _ = handle_request(&mut stream, &state, pid);
+            let _ = handle_request(&mut stream, &state, pid, &expected_host, &expected_origin);
         });
     }
 }
 
-fn handle_request(stream: &mut TcpStream, topmost: &AtomicBool, pid: u32) -> std::io::Result<()> {
+fn handle_request(
+    stream: &mut TcpStream,
+    topmost: &AtomicBool,
+    pid: u32,
+    expected_host: &str,
+    expected_origin: &str,
+) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
     let mut request = Vec::with_capacity(2048);
     let mut chunk = [0u8; 1024];
@@ -114,9 +128,23 @@ fn handle_request(stream: &mut TcpStream, topmost: &AtomicBool, pid: u32) -> std
         if request.len() > 8192 || request.windows(4).any(|w| w == b"\r\n\r\n") { break; }
     }
     let text = String::from_utf8_lossy(&request);
-    let mut parts = text.split("\r\n").next().unwrap_or_default().split_whitespace();
+    let mut lines = text.split("\r\n");
+    let mut parts = lines.next().unwrap_or_default().split_whitespace();
     let method = parts.next().unwrap_or_default();
     let path = parts.next().unwrap_or("/");
+    let mut host = None;
+    let mut origin = None;
+    for line in lines {
+        if let Some(value) = line.strip_prefix("Host:").or_else(|| line.strip_prefix("host:")) {
+            host = Some(value.trim());
+        }
+        if let Some(value) = line.strip_prefix("Origin:").or_else(|| line.strip_prefix("origin:")) {
+            origin = Some(value.trim());
+        }
+    }
+    if host != Some(expected_host) || (method == "POST" && origin != Some(expected_origin)) {
+        return response(stream, 403, "Forbidden", "text/plain; charset=utf-8", "Request origin rejected");
+    }
 
     match (method, path) {
         ("GET", "/" | "/index.html") => response(stream, 200, "OK", "text/html; charset=utf-8", INDEX_HTML),
