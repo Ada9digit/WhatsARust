@@ -36,7 +36,7 @@ jobs:
         shell: pwsh
         run: |
           node --check extension/sw.js
-          node --check extension/app.js
+          node --check extension/app.js\n          node --check extension/popup.js
           node --check extension/privacy.js
       - name: Configure MSVC
         uses: ilammy/msvc-dev-cmd@v1

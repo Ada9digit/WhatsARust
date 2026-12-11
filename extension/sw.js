@@ -10,7 +10,12 @@ function connectHost() {
   try {
     port = chrome.runtime.connectNative(HOST);
     port.onMessage.addListener(message => {
-      if (message?.type === "ready") {\n        chrome.runtime.sendMessage({ type: "native-status", connected: true }).catch(() => {});\n        chrome.storage.local.get(TOPMOST_KEY).then(saved => {\n          if (saved[TOPMOST_KEY] && port) port.postMessage({ action: "setTopmost", enabled: true });\n        });\n      }
+      if (message?.type === "ready") {
+        chrome.runtime.sendMessage({ type: "native-status", connected: true }).catch(() => {});
+        chrome.storage.local.get(TOPMOST_KEY).then(saved => {
+          if (saved[TOPMOST_KEY] && port) port.postMessage({ action: "setTopmost", enabled: true });
+        });
+      }
     });
     port.onDisconnect.addListener(() => {
       port = null;
