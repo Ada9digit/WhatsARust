@@ -75,31 +75,6 @@
       filter: none !important;
     }
 
-    html.war-hide-contact-names #pane-side [data-testid="cell-frame-title"],
-    html.war-hide-contact-names header [data-testid="conversation-info-header"] [title],
-    html.war-hide-contact-photos #pane-side [data-testid="cell-frame-avatar"],
-    html.war-hide-contact-photos #pane-side [data-testid="avatar"],
-    html.war-hide-contact-photos header [data-testid="conversation-info-header"] [data-testid="avatar"],
-    html.war-hide-media [data-testid="msg-container"] img,
-    html.war-hide-media [data-testid="msg-container"] video,
-    html.war-hide-media [data-testid="media-viewer"],
-    html.war-hide-media [data-testid="media-url-provider"],
-    html.war-hide-media [data-testid="document-thumb"],
-    html.war-hide-message-preview #pane-side [data-testid="cell-frame-secondary"] [dir="auto"],
-    html.war-hide-message-preview #pane-side [data-testid="last-msg-status"],
-    html.war-hide-inchat-messages [data-testid="msg-container"] .selectable-text {
-      transition: filter 120ms ease;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html.war-hide-contact-names *,
-      html.war-hide-contact-photos *,
-      html.war-hide-media *,
-      html.war-hide-message-preview *,
-      html.war-hide-inchat-messages * {
-        transition: none !important;
-      }
-    }
   `;
   (document.head || document.documentElement).append(style);
 })();
