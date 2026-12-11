@@ -1,0 +1,51 @@
+name: Rust Servoshell desktop build
+
+on:
+  pull_request:
+    paths:
+      - "rust-servo/**"
+      - ".github/workflows/rust-servo-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-release:
+    runs-on: windows-2022
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - name: Show toolchain
+        working-directory: rust-servo
+        run: |
+          rustc --version
+          cargo --version
+          python --version
+          uv --version
+      - name: Build patched Servoshell and media runtime
+        working-directory: rust-servo
+        shell: pwsh
+        run: .\build-servoshell.ps1
+      - name: Build WhatsApp Float launcher
+        working-directory: rust-servo
+        run: cargo build --release
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP "whatsapp-float"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item "rust-servo/target/release/whatsapp-float-servo.exe" $package
+          Copy-Item "rust-servo/dist" $package -Recurse
+          Copy-Item "rust-servo/userscripts" $package -Recurse
+          Compress-Archive -Path "$package/*" -DestinationPath "whatsapp-float-servo-windows-x64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whatsapp-float-servo-windows-x64
+          path: whatsapp-float-servo-windows-x64.zip
+          if-no-files-found: error

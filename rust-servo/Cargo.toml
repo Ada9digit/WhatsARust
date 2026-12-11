@@ -1,0 +1,8 @@
+[package]
+name = "whatsapp-float-servo"
+version = "0.2.0"
+edition = "2024"
+publish = false
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
