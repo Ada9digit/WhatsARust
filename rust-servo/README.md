@@ -36,9 +36,13 @@ cargo build --release
 
 The first Servo build is large and may take hours. The build script uses the pinned Servo revision `e202ff6086a60c754818c2c9b7812b41e2e2fe32`, removes Servoshell's browser toolbar, and packages its Windows runtime files.
 
-## Protocol and feature status
+## Protocol adapter evaluation
 
-A WhatsApp protocol implementation must be selected and reviewed before authentication or messaging is added. Any unofficial implementation requires independent review for protocol coverage, security, session handling, maintenance, and applicable WhatsApp terms. No credentials should be entered into this prototype.
+The first candidate is [oxidezap/whatsapp-rust](https://github.com/oxidezap/whatsapp-rust), currently published as version 0.8.0. Its documented API includes QR/pair-code pairing, persistent sessions, encrypted direct/group messaging, media, history sync, and optional VoIP features. It is an unofficial WhatsApp Web protocol implementation, not a Meta-supported SDK.
+
+**Windows is currently an unqualified target in the library's own support matrix.** Its maintained native build/test gates cover Linux; the support document explicitly says Windows and macOS have no maintained OS runner. The crate also declares Rust 1.95 as its minimum supported version. Therefore this dependency is not added to the Windows app yet. The next protocol milestone must first prove a Windows x64 compile/link spike, inspect default-feature and storage requirements, then test QR pairing and a controlled send/receive session. VoIP must be assessed separately.
+
+Using an unofficial client may violate Meta's Terms of Service and could result in account suspension. Review the [crate documentation](https://docs.rs/whatsapp-rust/0.8.0/whatsapp_rust/) and [upstream support qualification](https://github.com/oxidezap/whatsapp-rust/blob/main/agent_docs/support.md) before adoption. No credentials should be entered into this prototype.
 
 Chat sync, message send/receive, attachments, calls, video, and screen sharing are not implemented. Calls and screen sharing remain later milestones because they require a working protocol/session layer and a compatible media stack.
 
