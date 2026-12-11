@@ -43,6 +43,11 @@ function addStyle() {
       font: inherit; cursor: pointer;
     }
     #${BAR_ID} button:hover, #${MODAL_ID} button:hover { background: #3a4b56; }
+    #${BAR_ID} button.wf-privacy { min-width: 104px; display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #${BAR_ID} button.wf-privacy::after { content: ''; width: 25px; height: 14px; flex: 0 0 25px; border-radius: 999px; background: #65737c; box-shadow: inset 0 0 0 1px #8b979e; transition: background .15s ease; }
+    #${BAR_ID} button.wf-privacy[aria-pressed="true"]::after { background: #16865b; box-shadow: inset 0 0 0 1px #42bd8c; }
+    #${BAR_ID} button.wf-privacy::before { content: ''; position: absolute; width: 10px; height: 10px; margin-left: 76px; border-radius: 50%; background: #fff; transition: transform .15s ease; pointer-events: none; }
+    #${BAR_ID} button.wf-privacy[aria-pressed="true"]::before { transform: translateX(11px); }
     #${BAR_ID} button:focus-visible, #${MODAL_ID} button:focus-visible { outline: 2px solid #62b6ff; outline-offset: 2px; }
     #${BAR_ID} button.wf-close:hover { background: #b42318; }
     body { padding-top: 38px !important; }
@@ -121,7 +126,7 @@ function addToolbar() {
     button('Share screen', 'Start WhatsApp screen sharing', startWhatsAppScreenShare),
     button('Hide preview', 'Hide or show your local camera preview', toggleLocalPreview),
     button('Full view', 'Expand the remote participant video', toggleRemoteFullView),
-    button('Privacy: off', 'Toggle privacy blur for chats, names, photos and media', togglePrivacyBlur, 'wf-privacy'),
+    button('Blur OFF', 'Turn privacy blur ON or OFF for chats, names, photos and media', togglePrivacyBlur, 'wf-privacy'),
     button('Lock', 'Set a local password or lock WhatsApp Float', handleLock),
     button('−', 'Minimize window', () => window.whatsAppFloat.minimize()),
     button('□', 'Maximize or restore window', () => window.whatsAppFloat.toggleMaximize()),
@@ -271,7 +276,7 @@ async function togglePrivacyBlur() {
 function refreshPrivacyButton() {
   const control = document.querySelector('#' + BAR_ID + ' button[aria-label="Toggle privacy blur for chats, names, photos and media"]');
   if (control) {
-    control.textContent = privacyState.blurEnabled ? 'Privacy: on' : 'Privacy: off';
+    control.textContent = privacyState.blurEnabled ? 'Blur ON' : 'Blur OFF';
     control.setAttribute('aria-pressed', String(privacyState.blurEnabled));
   }
 }
