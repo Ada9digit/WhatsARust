@@ -41,7 +41,15 @@ jobs:
             [System.Management.Automation.Language.Parser]::ParseFile("$PWD/$script", [ref]$tokens, [ref]$errors) | Out-Null
             if ($errors.Count) { throw ($errors | Out-String) }
           }
-          if (-not (Test-Path native-runner/WhatsARusT.Runner.cpp)) { throw "Native runner source is missing." }
+          $runnerSource = Get-Content native-runner/WhatsARusT.Runner.cpp -Raw
+          $keyBytes = [Convert]::FromBase64String($manifest.key)
+          $sha = [System.Security.Cryptography.SHA256]::Create()
+          try { $digest = $sha.ComputeHash($keyBytes) } finally { $sha.Dispose() }
+          $hex = -join ($digest[0..15] | ForEach-Object { $_.ToString('x2') })
+          $expectedId = -join ($hex.ToCharArray() | ForEach-Object { [char](97 + [Convert]::ToInt32($_.ToString(), 16)) })
+          if ($runnerSource -notmatch ('kExtensionId\[\]\s*=\s*L"' + [regex]::Escape($expectedId) + '"')) {
+            throw "Native runner extension ID does not match the extension manifest public key."
+          }
       - name: Check JavaScript syntax
         shell: pwsh
         run: |
