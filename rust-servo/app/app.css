@@ -18,6 +18,7 @@ button, input { font: inherit; }
 .window-actions { gap: 6px; }
 .icon-button { min-width: 34px; height: 30px; border: 0; border-radius: 6px; color: #c8d2d7; background: transparent; cursor: pointer; font-size: 13px; }
 .icon-button:hover { background: #26343b; }
+.icon-button.active { color: #4bd6b3; background: #123d35; }
 .icon-button.close:hover { background: #b83232; color: white; }
 .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
 .sidebar { display: flex; min-height: 0; flex-direction: column; background: #111b21; border-right: 1px solid #26343b; }
