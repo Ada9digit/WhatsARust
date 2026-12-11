@@ -6,7 +6,7 @@ param(
 $ErrorActionPreference = "Stop"
 git config --global core.longpaths true
 
-$ServoRoot = Join-Path $env:TEMP "servo-whatsapp-float"
+$ServoRoot = Join-Path $env:TEMP "servo-whatsarust"
 $Patch = Join-Path $PSScriptRoot "patches\servoshell-frameless.patch"
 $Dist = Join-Path $PSScriptRoot "dist"
 
