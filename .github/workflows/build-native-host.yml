@@ -6,6 +6,7 @@ on:
     paths:
       - "extension/**"
       - "native-host/WhatsAppFloat.Host.cpp"
+      - "native-runner/WhatsARusT.Runner.cpp"
       - "installer/**"
       - "README.md"
       - ".github/workflows/build-native-host.yml"
@@ -13,6 +14,7 @@ on:
     paths:
       - "extension/**"
       - "native-host/WhatsAppFloat.Host.cpp"
+      - "native-runner/WhatsARusT.Runner.cpp"
       - "installer/**"
       - "README.md"
       - ".github/workflows/build-native-host.yml"
@@ -33,10 +35,13 @@ jobs:
           if ($manifest.action.default_popup -ne "popup.html") { throw "Toolbar popup is missing." }
           if (-not (Test-Path extension/app.html)) { throw "Companion UI is missing." }
           if (-not (Test-Path extension/privacy.js)) { throw "Privacy content script is missing." }
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/installer/Install-WhatsARusT.ps1", [ref]$tokens, [ref]$errors) | Out-Null
-          if ($errors.Count) { throw ($errors | Out-String) }
+          foreach ($script in @("installer/Install-WhatsARusT.ps1", "installer/Uninstall-WhatsARusT.ps1")) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile("$PWD/$script", [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count) { throw ($errors | Out-String) }
+          }
+          if (-not (Test-Path native-runner/WhatsARusT.Runner.cpp)) { throw "Native runner source is missing." }
       - name: Check JavaScript syntax
         shell: pwsh
         run: |
@@ -54,16 +59,22 @@ jobs:
           if not exist native-host\bin mkdir native-host\bin
           cl /nologo /std:c++20 /O2 /EHsc /MT /W4 /DUNICODE /D_UNICODE /Fe:native-host\bin\WhatsAppFloat.Host.exe native-host\WhatsAppFloat.Host.cpp user32.lib
           if errorlevel 1 exit /b 1
-      - name: Commit compiled helper for one-file installer
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/browser-companion'
+      - name: Compile native runner
+        shell: cmd
+        run: |
+          if not exist native-runner\bin mkdir native-runner\bin
+          cl /nologo /std:c++20 /O2 /EHsc /MT /W4 /DUNICODE /D_UNICODE /SUBSYSTEM:WINDOWS /Fe:native-runner\bin\WhatsARusT.Runner.exe native-runner\WhatsARusT.Runner.cpp user32.lib shell32.lib advapi32.lib
+          if errorlevel 1 exit /b 1
+      - name: Commit compiled Windows executables
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/native-runner'
         shell: pwsh
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add native-host/bin/WhatsAppFloat.Host.exe
+          git add native-host/bin/WhatsAppFloat.Host.exe native-runner/bin/WhatsARusT.Runner.exe
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
-            git commit -m "Build Windows native helper [skip ci]"
+            git commit -m "Build Windows executables [skip ci]"
             git push
           }
       - name: Package extension
@@ -75,6 +86,7 @@ jobs:
           name: WhatsARusT-Windows-x64
           path: |
             native-host/bin/WhatsAppFloat.Host.exe
+            native-runner/bin/WhatsARusT.Runner.exe
             WhatsARusT-Extension.zip
           if-no-files-found: error
           retention-days: 30
