@@ -29,11 +29,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let app_url = format!("http://{address}/");
     let topmost = Arc::new(AtomicBool::new(false));
 
-    let server_topmost = Arc::clone(&topmost);
-    thread::Builder::new()
-        .name("whatsarust-local-app".into())
-        .spawn(move || server(listener, server_topmost))?;
-
     let mut command = Command::new(&shell);
     command
         .arg("--no-native-titlebar")
@@ -45,11 +40,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         format!("Failed to launch {}: {e}", shell.display())
     })?;
     let pid = child.id();
+    let server_topmost = Arc::clone(&topmost);
+    thread::Builder::new()
+        .name("whatsarust-local-app".into())
+        .spawn(move || server(listener, server_topmost, pid))?;
     let status = child.wait()?;
     if !status.success() {
         return Err(format!("Servoshell exited with status {status}").into());
     }
-    let _ = pid;
     Ok(())
 }
 
@@ -92,7 +90,7 @@ fn configure_gstreamer(command: &mut Command, root: &Path) {
     }
 }
 
-fn server(listener: TcpListener, topmost: Arc<AtomicBool>) {
+fn server(listener: TcpListener, topmost: Arc<AtomicBool>, pid: u32) {
     for incoming in listener.incoming() {
         let (mut stream, _) = match incoming {
             Ok(connection) => connection,
@@ -100,12 +98,12 @@ fn server(listener: TcpListener, topmost: Arc<AtomicBool>) {
         };
         let state = Arc::clone(&topmost);
         let _ = thread::Builder::new().name("whatsarust-http".into()).spawn(move || {
-            let _ = handle_request(&mut stream, &state);
+            let _ = handle_request(&mut stream, &state, pid);
         });
     }
 }
 
-fn handle_request(stream: &mut TcpStream, topmost: &AtomicBool) -> std::io::Result<()> {
+fn handle_request(stream: &mut TcpStream, topmost: &AtomicBool, pid: u32) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(2)))?;
     let mut request = Vec::with_capacity(2048);
     let mut chunk = [0u8; 1024];
@@ -127,7 +125,7 @@ fn handle_request(stream: &mut TcpStream, topmost: &AtomicBool) -> std::io::Resu
         ("GET", "/app.js") => response(stream, 200, "OK", "text/javascript; charset=utf-8", APP_JS),
         ("GET", "/api/status") => response(stream, 200, "OK", "application/json", r#"{"app":"WhatsARusT","renderer":"Servo","protocol":"not_configured"}"#),
         ("POST", "/api/window/minimize") => {
-            window_action(stream, topmost, |hwnd| unsafe { ShowWindow(hwnd, SW_MINIMIZE); })
+            window_action(stream, pid, |hwnd| unsafe { ShowWindow(hwnd, SW_MINIMIZE); })
         }
         ("POST", "/api/window/close") => {
             window_action(stream, topmost, |hwnd| unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0); })
@@ -145,10 +143,10 @@ fn handle_request(stream: &mut TcpStream, topmost: &AtomicBool) -> std::io::Resu
 
 fn window_action(
     stream: &mut TcpStream,
-    _topmost: &AtomicBool,
+    pid: u32,
     action: impl FnOnce(NativeHwnd),
 ) -> std::io::Result<()> {
-    match current_window() {
+    match current_window(pid) {
         Ok(hwnd) => {
             action(hwnd);
             response(stream, 204, "No Content", "text/plain", "")
@@ -163,7 +161,7 @@ type NativeHwnd = HWND;
 type NativeHwnd = *mut std::ffi::c_void;
 
 #[cfg(windows)]
-fn current_window() -> Result<NativeHwnd, &'static str> {
+fn current_window(process_id: u32) -> Result<NativeHwnd, &'static str> {
     struct Search { process_id: u32, hwnd: HWND }
     unsafe extern "system" fn visit(hwnd: HWND, data: LPARAM) -> BOOL {
         let search = unsafe { &mut *(data as *mut Search) };
@@ -174,14 +172,13 @@ fn current_window() -> Result<NativeHwnd, &'static str> {
             0
         } else { 1 }
     }
-    let process_id = std::process::id();
     let mut search = Search { process_id, hwnd: std::ptr::null_mut() };
     unsafe { EnumWindows(Some(visit), &mut search as *mut Search as LPARAM) };
     if search.hwnd.is_null() { Err("Application window not found") } else { Ok(search.hwnd) }
 }
 
 #[cfg(not(windows))]
-fn current_window() -> Result<NativeHwnd, &'static str> {
+fn current_window(_process_id: u32) -> Result<NativeHwnd, &'static str> {
     Err("Native window controls are supported on Windows only")
 }
 
