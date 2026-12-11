@@ -13,9 +13,9 @@
 #include <vector>
 
 namespace {
-constexpr DWORD kInterval = 600;
+constexpr DWORD kInterval = 500;
 std::atomic<bool> running{true};
-std::atomic<bool> companionTopmost{false};
+std::atomic<bool> whatsappTopmost{false};
 std::unordered_map<HWND, bool> originalTopmost;
 
 bool readExact(HANDLE h, void* p, DWORD n, bool eof = false) {
@@ -49,11 +49,6 @@ std::wstring lower(std::wstring s) {
         [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
     return s;
 }
-bool callTitle(const std::wstring& title) {
-    auto s = lower(title);
-    return s.find(L"call") != s.npos || s.find(L"calling") != s.npos ||
-           s.find(L"voice") != s.npos || s.find(L"video") != s.npos;
-}
 std::wstring processName(DWORD pid) {
     HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!p) return {};
@@ -76,67 +71,50 @@ bool supported(const std::wstring& s) {
     };
     return names.contains(s);
 }
-struct Window { HWND hwnd; std::wstring title; long long area; };
+struct Window { HWND hwnd; };
 BOOL CALLBACK collect(HWND hwnd, LPARAM param) {
     auto* out = reinterpret_cast<std::vector<Window>*>(param);
     if (!IsWindowVisible(hwnd)) return TRUE;
     int n = GetWindowTextLengthW(hwnd);
     if (n <= 0) return TRUE;
-    std::wstring title(static_cast<size_t>(n) + 1, L'\0');
+    std::wstring title(static_cast<size_t>(n) + 1, L'\\0');
     int copied = GetWindowTextW(hwnd, title.data(), n + 1);
     if (copied <= 0) return TRUE;
     title.resize(static_cast<size_t>(copied));
-    const auto lowered = lower(title);
-    if (lowered.find(L"whatsapp") == title.npos && lowered.find(L"whatsarust") == title.npos) return TRUE;
+    if (lower(title).find(L"whatsapp") == title.npos) return TRUE;
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);
     if (!pid || !supported(processName(pid))) return TRUE;
-    RECT r{};
-    if (!GetWindowRect(hwnd, &r)) return TRUE;
-    auto w = std::max<LONG>(0, r.right - r.left);
-    auto h = std::max<LONG>(0, r.bottom - r.top);
-    out->push_back({hwnd, title, static_cast<long long>(w) * h});
+    out->push_back({hwnd});
     return TRUE;
 }
-void setTopmost(HWND h, bool enabled) {
-    SetWindowPos(h, enabled ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+void setTopmost(HWND hwnd, bool enabled) {
+    SetWindowPos(hwnd, enabled ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }
-void restore(HWND h) {
-    auto it = originalTopmost.find(h);
-    if (IsWindow(h) && it != originalTopmost.end()) setTopmost(h, it->second);
+void restore(HWND hwnd) {
+    auto it = originalTopmost.find(hwnd);
+    if (IsWindow(hwnd) && it != originalTopmost.end()) setTopmost(hwnd, it->second);
 }
 void scan() {
     std::vector<Window> windows;
     EnumWindows(collect, reinterpret_cast<LPARAM>(&windows));
-    std::unordered_set<HWND> calls;
-    HWND largest = nullptr;
-    long long largestArea = -1;
-    for (const auto& w : windows) {
-        const auto title = lower(w.title);
-        if (title.find(L"whatsarust") != title.npos) {
-            if (companionTopmost.load()) calls.insert(w.hwnd);
-            continue;
-        }
-        if (callTitle(w.title)) calls.insert(w.hwnd);
-        else if (w.area > largestArea) { largestArea = w.area; largest = w.hwnd; }
-    }
-    if (calls.empty() && windows.size() > 1)
-        for (const auto& w : windows)
-            if (w.hwnd != largest && lower(w.title).find(L"whatsarust") == w.title.npos) calls.insert(w.hwnd);
+    std::unordered_set<HWND> targets;
+    for (const auto& w : windows) targets.insert(w.hwnd);
 
     for (auto it = originalTopmost.begin(); it != originalTopmost.end();) {
-        if (!calls.contains(it->first)) {
+        if (!targets.contains(it->first) || !whatsappTopmost.load()) {
             restore(it->first);
             it = originalTopmost.erase(it);
         } else ++it;
     }
-    for (HWND h : calls) {
-        if (!originalTopmost.contains(h)) {
-            auto style = GetWindowLongPtrW(h, GWL_EXSTYLE);
-            originalTopmost.emplace(h, (style & WS_EX_TOPMOST) != 0);
+    if (!whatsappTopmost.load()) return;
+    for (HWND hwnd : targets) {
+        if (!originalTopmost.contains(hwnd)) {
+            const auto style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            originalTopmost.emplace(hwnd, (style & WS_EX_TOPMOST) != 0);
         }
-        setTopmost(h, true);
+        setTopmost(hwnd, true);
     }
 }
 void scanner() {
@@ -154,14 +132,14 @@ int main() {
     HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
     if (in == INVALID_HANDLE_VALUE) return 1;
     std::thread worker(scanner);
-    sendJson("{\"type\":\"ready\"}");
+    sendJson("{\\"type\\":\\"ready\\"}");
     std::vector<char> data;
     while (readMessage(in, data)) {
-        std::string msg(data.begin(), data.end());
-        if (msg.find("\"action\"") != msg.npos && msg.find("\"stop\"") != msg.npos) break;
-        if (msg.find("\"setTopmost\"") != msg.npos)
-            companionTopmost.store(msg.find("\"enabled\":true") != msg.npos);
-        if (!sendJson("{\"type\":\"ack\"}")) break;
+        const std::string msg(data.begin(), data.end());
+        if (msg.find("\\"action\\":\\"setTopmost\\"") != msg.npos)
+            whatsappTopmost.store(msg.find("\\"enabled\\":true") != msg.npos);
+        if (msg.find("\\"action\\":\\"stop\\"") != msg.npos) break;
+        if (!sendJson("{\\"type\\":\\"ack\\"}")) break;
     }
     running.store(false);
     worker.join();

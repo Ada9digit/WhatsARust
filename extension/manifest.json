@@ -1,10 +1,17 @@
 {
   "manifest_version": 3,
   "name": "WhatsARusT",
-  "version": "4.0.0",
-  "description": "A lightweight Windows companion window for WhatsApp Web in Brave and Chrome.",
+  "version": "4.1.0",
+  "description": "A lightweight Windows companion for WhatsApp Web with privacy filters and Always-on-Top controls.",
   "permissions": ["storage", "nativeMessaging"],
   "host_permissions": ["https://web.whatsapp.com/*"],
+  "icons": {
+    "48": "icons/whatsapp-48.png"
+  },
+  "action": {
+    "default_title": "Open WhatsARusT",
+    "default_icon": { "16": "icons/whatsapp-48.png", "32": "icons/whatsapp-48.png" }
+  },
   "content_scripts": [
     {
       "matches": ["https://web.whatsapp.com/*"],
@@ -12,6 +19,5 @@
       "run_at": "document_start"
     }
   ],
-  "background": { "service_worker": "sw.js" },
-  "action": { "default_title": "Open WhatsARusT" }
+  "background": { "service_worker": "sw.js" }
 }

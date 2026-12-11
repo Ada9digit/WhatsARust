@@ -1,5 +1,6 @@
 const APP_KEY = "whatsarustAppWindowId";
 const WA_KEY = "whatsarustWhatsAppWindowId";
+const TOPMOST_KEY = "whatsarustTopmost";
 const HOST = "com.ada9digit.whatsappfloat";
 let port = null;
 let opening = null;
@@ -23,16 +24,17 @@ function connectHost() {
   }
 }
 
+chrome.runtime.onStartup.addListener(() => { connectHost(); });
+chrome.runtime.onInstalled.addListener(() => { connectHost(); });
+connectHost();
+
 async function openApp() {
   if (opening) return opening;
   opening = (async () => {
     const saved = await chrome.storage.local.get(APP_KEY);
     if (Number.isInteger(saved[APP_KEY])) {
-      try {
-        await chrome.windows.update(saved[APP_KEY], { focused: true });
-        connectHost();
-        return;
-      } catch { await chrome.storage.local.remove(APP_KEY); }
+      try { await chrome.windows.update(saved[APP_KEY], { focused: true }); connectHost(); return; }
+      catch { await chrome.storage.local.remove(APP_KEY); }
     }
     const win = await chrome.windows.create({
       url: chrome.runtime.getURL("app.html"), type: "popup", focused: true,
@@ -65,10 +67,18 @@ chrome.runtime.onMessage.addListener((message, _sender, respond) => {
       .catch(error => respond({ ok: false, error: error.message }));
     return true;
   }
+  if (message?.type === "open-app") {
+    openApp().then(() => respond({ ok: true }))
+      .catch(error => respond({ ok: false, error: error.message }));
+    return true;
+  }
   if (message?.type === "native-topmost") {
+    const enabled = Boolean(message.enabled);
     const connected = connectHost();
-    if (connected && port) port.postMessage({ action: "setTopmost", enabled: Boolean(message.enabled) });
-    respond({ connected });
+    if (!connected || !port) { respond({ connected: false }); return false; }
+    chrome.storage.local.set({ [TOPMOST_KEY]: enabled }).catch(() => {});
+    port.postMessage({ action: "setTopmost", enabled });
+    respond({ connected: true });
     return false;
   }
   if (message?.type === "get-status") {

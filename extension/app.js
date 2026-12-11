@@ -3,7 +3,7 @@ const launch=$("open-whatsapp"),status=$("launch-status"),topmost=$("topmost");
 const privacyInputs=[...document.querySelectorAll("[data-privacy]")];
 const PRIVACY_KEY="whatsarustPrivacySettings";
 const privacyDefaults={contactNames:false,contactPhotos:false,media:false,messagePreview:false,inChatMessages:false};
-function nativeStatus(connected){$("native-state").textContent=connected?"Connected":"Unavailable";$("native-state").classList.toggle("connected",connected);$("native-description").textContent=connected?"Windows helper is active.":"Install the Windows helper to enable Always on top.";topmost.disabled=!connected}
+function nativeStatus(connected){$("native-state").textContent=connected?"Connected":"Unavailable";$("native-state").classList.toggle("connected",connected);$("native-description").textContent=connected?"Windows helper is active.":"Install the Windows helper to enable WhatsApp Always on Top.";topmost.disabled=!connected}
 const send=message=>chrome.runtime.sendMessage(message);
 function renderPrivacy(settings){
   const active=Object.values(settings).filter(Boolean).length;
