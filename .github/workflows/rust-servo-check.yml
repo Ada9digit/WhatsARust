@@ -45,6 +45,6 @@ jobs:
           Compress-Archive -Path "$package/*" -DestinationPath "whatsarust-windows-x64.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: what arust-windows-x64
+          name: whatsarust-windows-x64
           path: whatsarust-windows-x64.zip
           if-no-files-found: error
