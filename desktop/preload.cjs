@@ -89,7 +89,7 @@ function startWhatsAppScreenShare() {
       el.getAttribute('aria-label'), el.getAttribute('title'),
       el.getAttribute('data-icon'), el.innerText
     ].filter(Boolean).join(' ').toLowerCase();
-    return /(share screen|screen share|share your screen|bagikan layar|berbagi layar)/i.test(label);
+    return /(share.?screen|screen.?share|share your screen|bagikan layar|berbagi layar|compartilhar tela|compartir pantalla)/i.test(label);
   });
   if (target) target.click();
   else window.alert('WhatsApp screen-sharing control was not found. Start sharing from the WhatsApp call controls.');
