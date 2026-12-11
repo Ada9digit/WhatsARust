@@ -27,6 +27,28 @@ if ($LASTEXITCODE -ne 0) { throw "Could not checkout pinned Servo revision" }
 git -C $ServoRoot reset --hard $ServoRevision
 if ($LASTEXITCODE -ne 0) { throw "Could not reset Servo source tree" }
 
+# GitHub's Windows Server runner does not ship winget. The runner image already
+# provides the native build tools, so bypass only Servo's winget package import;
+# keep Servo's passive dependency and GStreamer bootstrap enabled.
+$PlatformPath = Join-Path $ServoRoot "python\servo\platform\windows.py"
+$PlatformSource = [System.IO.File]::ReadAllText($PlatformPath)
+$WingetCall = "        _winget_import(force, yes)"
+if (($PlatformSource.Split(@($WingetCall), [System.StringSplitOptions]::None).Length - 1) -ne 1) {
+    throw "Expected exactly one Servo winget import call; source layout changed."
+}
+$PlatformSource = $PlatformSource.Replace(
+    $WingetCall,
+    '        if not os.environ.get("SERVO_SKIP_WINGET"):' + [Environment]::NewLine + '            _winget_import(force, yes)'
+)
+[System.IO.File]::WriteAllText($PlatformPath, $PlatformSource, [System.Text.UTF8Encoding]::new($false))
+$env:SERVO_SKIP_WINGET = "1"
+
+foreach ($tool in @("cmake", "ninja", "clang-cl")) {
+    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+        throw "Required native build tool '$tool' is missing from the GitHub Windows runner."
+    }
+}
+
 # Patch the pinned Servo source with exact, validated substitutions. This avoids
 # fragile unified-diff line offsets when upstream changes nearby code.
 $GuiPath = Join-Path $ServoRoot "ports\servoshell\desktop\gui.rs"
