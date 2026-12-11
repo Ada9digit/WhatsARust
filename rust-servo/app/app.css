@@ -1,0 +1,51 @@
+:root {
+  color-scheme: dark;
+  font-family: Inter, "Segoe UI", sans-serif;
+  background: #0b141a;
+  color: #e9edef;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 680px; min-height: 480px; background: #0b141a; }
+button, input { font: inherit; }
+.window { height: 100vh; display: flex; flex-direction: column; overflow: hidden; background: #111b21; }
+.titlebar { height: 48px; flex: 0 0 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px 0 18px; background: #101b20; border-bottom: 1px solid #26343b; }
+.brand, .window-actions { display: flex; align-items: center; gap: 10px; }
+.brand { font-size: 14px; font-weight: 650; letter-spacing: .2px; }
+.brand-mark, .welcome-mark { display: grid; place-items: center; border-radius: 11px; background: #00a884; color: #062e27; font-weight: 800; }
+.brand-mark { width: 27px; height: 27px; }
+.window-actions { gap: 6px; }
+.icon-button { min-width: 34px; height: 30px; border: 0; border-radius: 6px; color: #c8d2d7; background: transparent; cursor: pointer; font-size: 13px; }
+.icon-button:hover { background: #26343b; }
+.icon-button.close:hover { background: #b83232; color: white; }
+.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
+.sidebar { display: flex; min-height: 0; flex-direction: column; background: #111b21; border-right: 1px solid #26343b; }
+.sidebar-heading { height: 68px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; }
+h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #00a884; box-shadow: 0 0 0 3px #00a88420; }
+.search { margin: 0 14px 12px; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 8px; background: #202c33; color: #86969e; font-size: 12px; }
+.search input { width: 100%; border: 0; outline: 0; color: #e9edef; background: transparent; font-size: 12px; }
+.nav-tabs { display: flex; gap: 6px; padding: 0 14px 12px; border-bottom: 1px solid #26343b; }
+.tab { padding: 7px 12px; border: 0; border-radius: 18px; background: transparent; color: #aebac0; font-size: 12px; }
+.tab.active { background: #123d35; color: #4bd6b3; }
+.tab:disabled { opacity: .42; }
+.empty-list { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; color: #aebac0; }
+.empty-icon { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 14px; border-radius: 50%; background: #202c33; color: #8da0a8; font-size: 26px; }
+.empty-list strong { color: #dce3e6; font-size: 13px; font-weight: 600; }
+.empty-list p { max-width: 235px; font-size: 12px; line-height: 1.6; }
+.sidebar-footer { height: 42px; display: flex; align-items: center; gap: 9px; padding: 0 16px; border-top: 1px solid #26343b; color: #8fa1a8; font-size: 11px; }
+.sidebar-footer .status-dot { width: 6px; height: 6px; }
+.conversation { position: relative; display: grid; place-items: center; min-width: 0; background: #0b141a; }
+.welcome { width: min(470px, 80%); display: flex; flex-direction: column; align-items: center; text-align: center; transform: translateY(-18px); }
+.welcome-mark { width: 72px; height: 72px; margin-bottom: 22px; border-radius: 22px; font-size: 30px; }
+h2 { margin: 0 0 10px; font-size: 23px; font-weight: 500; letter-spacing: -.3px; }
+.welcome > p { margin: 0; color: #9aaab1; font-size: 13px; line-height: 1.65; }
+.notice { width: 100%; display: flex; flex-direction: column; gap: 7px; margin-top: 28px; padding: 16px 18px; border: 1px solid #315047; border-radius: 10px; background: #10241f; text-align: left; }
+.notice strong { color: #56d8b4; font-size: 12px; }
+.notice span { color: #b5c5c1; font-size: 12px; line-height: 1.55; }
+.composer { position: absolute; right: 0; bottom: 0; left: 0; display: flex; align-items: center; gap: 12px; height: 68px; padding: 0 22px; border-top: 1px solid #26343b; background: #111b21; }
+.composer input { flex: 1; min-width: 0; height: 40px; padding: 0 15px; border: 1px solid #2b3a42; border-radius: 8px; background: #202c33; color: #84949b; font-size: 12px; }
+.composer button { height: 36px; padding: 0 14px; border: 0; border-radius: 7px; background: #00a884; color: #062e27; font-size: 12px; font-weight: 650; }
+.composer button:disabled { opacity: .38; }
+@media (max-width: 820px) { .workspace { grid-template-columns: 270px minmax(0, 1fr); } .welcome { width: 86%; } }

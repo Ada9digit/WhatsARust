@@ -1,61 +1,30 @@
-# WhatsApp Float
+# WhatsARusT
 
-**A desktop-style WhatsApp Web launcher for Windows.** WhatsApp Float opens WhatsApp Web in a dedicated popup window and can keep detected call windows Always-on-Top using a small native Win32 helper.
+**A native Windows messaging desktop project with a custom interface and Rust core.**
 
-It is an alternative way to use **WhatsApp Web**, not a replacement for the WhatsApp service or an independently implemented messaging client. It uses your installed Chromium browser and WhatsApp's web service. It does not require Microsoft Edge, WebView2, .NET, or AutoHotkey.
+The target architecture is a WhatsARusT-owned HTML/CSS/JavaScript interface rendered by Servo, with a Rust native host and a separately reviewed WhatsApp protocol adapter. The custom client is not a wrapper around WhatsApp Web and does not load `https://web.whatsapp.com/`.
 
-## Supported browser targets
+## Current implementation status
 
-The native helper recognizes Google Chrome, Microsoft Edge, Brave, Vivaldi, Opera / Opera GX, and Chromium process names. Native Messaging registration and extension loading still need verification against each browser build. The project does not bundle a browser engine.
+The `feature/native-custom-ui` branch contains the first UI/native-host milestone:
+- Custom WhatsARusT interface bundled with the Rust application.
+- Rust loopback server and native window controls.
+- Servo renderer build workflow.
 
-## Requirements
-
-- Windows 10 or Windows 11, x64
-- A supported Chromium-based browser
-- Internet access and a WhatsApp account
-
-No SDK, compiler, .NET runtime, AutoHotkey, or Visual C++ Redistributable is required on the end-user computer when using the prebuilt GitHub Actions binary.
-
-## Install
-
-1. Download and extract `WhatsAppFloat-Portable-x64.zip` from [GitHub Releases](https://github.com/Ada9digit/WhatsAppFloat/releases), or install `WhatsAppFloat-Setup-x64.msi`.
-2. Open the browser extensions page (for example, `chrome://extensions` in Chrome).
-3. Enable **Developer mode**, choose **Load unpacked**, and select the `extension` directory. Record the extension ID displayed by the browser.
-4. Run `Install-WhatsAppFloat.bat` from the portable package, or `installer\\Install-WhatsAppFloat.bat` from the MSI installation folder. Enter the extension ID; for multiple browsers, enter each ID separated by commas.
-5. Restart the browser.
-
-The native helper installer registers the Native Messaging host for the current Windows user. The browser extension must be loaded separately because Chromium browsers do not permit a generic batch file to silently install an unpacked extension in an ordinary consumer profile.
-
-## Frameless desktop app (experimental)
-
-A separate Electron desktop client is available in [`desktop/`](desktop/). It provides a frameless WhatsApp Web window, custom window controls, a screen/window source chooser for WhatsApp's native screen-sharing flow, a local-preview visibility toggle, and a remote-video full-view toggle. See [`desktop/README.md`](desktop/README.md) for setup instructions. The browser extension and native helper remain supported as the existing browser-based mode.
-
-The desktop client is experimental: WhatsApp Web does not publish a stable DOM API for call controls, so preview classification and the screen-share button locator require verification against the current WhatsApp Web UI.
-
-## Use
-
-1. Open WhatsApp Float from the browser's extension button.
-2. Sign in to WhatsApp Web if needed.
-3. The helper monitors matching browser windows and applies Always-on-Top to windows it classifies as call windows.
-
-## Uninstall
-
-Run `Uninstall-WhatsAppFloat.bat`. Remove the extension separately from the browser extensions page.
-
-## Detection limitations
-
-The helper identifies candidate windows using the browser process name and a window title containing `WhatsApp`. Titles containing `call`, `calling`, `voice`, or `video` are treated as call windows. If titles do not distinguish calls, the largest matching window is treated as the chat window and other matching windows as calls. This fallback is heuristic and can misclassify another WhatsApp popup. Verify it with the target browser and WhatsApp version.
-
-The helper restores each tracked window's previous topmost state when it is no longer classified as a call window or when the Native Messaging connection closes. It does not read message contents, contacts, credentials, or page DOM.
+The protocol adapter is not connected. Authentication, message synchronization, message delivery, attachments, calls, and screen sharing are not implemented. The UI does not display fabricated chats or claim to be connected to WhatsApp.
 
 ## Build
 
-The `Build Windows native host` GitHub Actions workflow compiles the x64 Win32 helper with MSVC and uploads `WhatsAppFloat.Host.exe` as an artifact. The workflow is triggered by changes to `native-host/**` or can be started manually from the Actions tab.
+See [rust-servo/README.md](rust-servo/README.md) for Windows x64 build requirements and instructions. Servo must be built separately using the pinned revision; then build the Rust launcher with Cargo.
 
-## Project status
+## Existing implementations
 
-This repository contains source code and a Windows CI build workflow. The native executable is generated by GitHub Actions; it is not committed to the source tree. Browser compatibility, call-window detection, and installation behavior require testing on actual Windows systems before being treated as production-validated.
+The repository retains the earlier browser extension/native host and Electron/WhatsApp Web experiments on their existing branches. They are not the architecture target for `feature/native-custom-ui`.
+
+## Security and compatibility
+
+The WhatsApp protocol adapter has not been selected. Unofficial protocol libraries require security, maintenance, compatibility, and terms review before use. Do not enter account credentials into the current prototype.
 
 ## License
 
-No license has been declared yet. Until a license is added, the source is published for inspection but is not granted an open-source reuse license.
+See [LICENSE](LICENSE).

@@ -1,6 +1,6 @@
 [package]
-name = "whatsapp-float-servo"
-version = "0.2.0"
+name = "whatsarust"
+version = "0.3.0"
 edition = "2024"
 publish = false
 
