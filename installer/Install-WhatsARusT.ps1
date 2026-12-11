@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$repoZip = 'https://codeload.github.com/Ada9digit/WhatsARust/zip/refs/heads/feature/browser-companion'
+$repoZip = 'https://github.com/Ada9digit/WhatsARust/releases/latest/download/WhatsARusT-Portable-x64.zip'
 $work = Join-Path $env:TEMP ('WhatsARusT-Setup-' + [guid]::NewGuid().ToString('N'))
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\WhatsARusT'
 New-Item -ItemType Directory -Force -Path $work, $installDir | Out-Null
@@ -8,11 +8,11 @@ try {
     Write-Host 'Downloading WhatsARusT from GitHub...' -ForegroundColor Cyan
     Invoke-WebRequest -Uri $repoZip -OutFile $archive
     Expand-Archive -LiteralPath $archive -DestinationPath $work -Force
-    $source = Get-ChildItem -LiteralPath $work -Directory | Where-Object { $_.Name -like 'WhatsARust-*' } | Select-Object -First 1
-    if (-not $source) { throw 'GitHub source archive could not be extracted.' }
+    $source = Join-Path $work 'WhatsARusT'
+    if (-not (Test-Path -LiteralPath $source -PathType Container)) { throw 'Latest GitHub portable release could not be extracted.' }
     $extensionDir = Join-Path $installDir 'extension'
     if (Test-Path $extensionDir) { Remove-Item $extensionDir -Recurse -Force }
-    Copy-Item -LiteralPath (Join-Path $source.FullName 'extension') -Destination $installDir -Recurse -Force
+    Copy-Item -LiteralPath (Join-Path $source 'extension') -Destination $installDir -Recurse -Force
     $hostSource = Join-Path $source.FullName 'native-host\bin\WhatsAppFloat.Host.exe'
     if (-not (Test-Path -LiteralPath $hostSource)) { throw 'Windows native helper was not found in the GitHub package.' }
     $hostDir = Join-Path $installDir 'native-host'
