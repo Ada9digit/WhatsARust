@@ -21,13 +21,11 @@ The installer places files under `%LOCALAPPDATA%\Programs\WhatsARusT`. No admini
 - Saves privacy and Always-on-Top toggle states in browser extension storage.
 - Keeps the companion dashboard separate from WhatsApp Web; the dashboard is not required to remain open for the browser extension's Always-on-Top control.
 
-## Install using one downloaded file
+## First-run setup
 
-Download and run [Install-WhatsARusT.bat](installer/Install-WhatsARusT.bat). The BAT downloads the PowerShell installer and current branch package from this GitHub repository, then installs files under:
+The BAT downloads the PowerShell installer and current branch package from this repository. It installs under `%LOCALAPPDATA%\Programs\WhatsARusT` and requires no administrator permission.
 
-`%LOCALAPPDATA%\Programs\WhatsARusT`
-
-No administrator permission or machine-wide installation is required. During setup, the installer derives the extension ID from the stable public key in `manifest.json` and registers the Native Messaging helper for Brave and Chrome automatically. It then opens the browser extensions page. Enable Developer mode, choose **Load unpacked**, and select the exact `extension` folder printed by the installer. No extension ID copy/paste is required.
+The installer derives the extension ID from the stable public key in `manifest.json` and registers the Native Messaging helper for Brave and Chrome automatically. It then opens the browser extensions page. Enable Developer mode, choose **Load unpacked**, and select the exact `extension` folder printed by the installer. No extension ID copy/paste is required.
 
 The browser requires this one-time manual **Load unpacked** step because an unsigned unpacked extension cannot be silently installed by a normal user-level BAT script. Keep the installed extension folder in place. After loading it, the extension service worker connects to Native Messaging and the browser launches the helper automatically. The helper remains active while the browser keeps that connection open; it is not intended to be started manually.
 
