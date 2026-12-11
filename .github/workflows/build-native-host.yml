@@ -79,10 +79,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add native-host/bin/WhatsAppFloat.Host.exe native-runner/bin/WhatsARusT.Runner.exe
+          git add -f native-host/bin/WhatsAppFloat.Host.exe native-runner/bin/WhatsARusT.Runner.exe
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m "Build Windows executables [skip ci]"
+            git fetch origin feature/native-runner
+            git rebase origin/feature/native-runner
             git push
           }
       - name: Package extension
