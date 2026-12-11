@@ -77,7 +77,7 @@ BOOL CALLBACK collect(HWND hwnd, LPARAM param) {
     if (!IsWindowVisible(hwnd)) return TRUE;
     int n = GetWindowTextLengthW(hwnd);
     if (n <= 0) return TRUE;
-    std::wstring title(static_cast<size_t>(n) + 1, L'\\0');
+    std::wstring title(static_cast<size_t>(n) + 1, L'\0');
     int copied = GetWindowTextW(hwnd, title.data(), n + 1);
     if (copied <= 0) return TRUE;
     title.resize(static_cast<size_t>(copied));
@@ -132,14 +132,14 @@ int main() {
     HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
     if (in == INVALID_HANDLE_VALUE) return 1;
     std::thread worker(scanner);
-    sendJson("{\\"type\\":\\"ready\\"}");
+    sendJson("{\"type\":\"ready\"}");
     std::vector<char> data;
     while (readMessage(in, data)) {
         const std::string msg(data.begin(), data.end());
-        if (msg.find("\\"action\\":\\"setTopmost\\"") != msg.npos)
-            whatsappTopmost.store(msg.find("\\"enabled\\":true") != msg.npos);
-        if (msg.find("\\"action\\":\\"stop\\"") != msg.npos) break;
-        if (!sendJson("{\\"type\\":\\"ack\\"}")) break;
+        if (msg.find("\"action\":\"setTopmost\"") != msg.npos)
+            whatsappTopmost.store(msg.find("\"enabled\":true") != msg.npos);
+        if (msg.find("\"action\":\"stop\"") != msg.npos) break;
+        if (!sendJson("{\"type\":\"ack\"}")) break;
     }
     running.store(false);
     worker.join();

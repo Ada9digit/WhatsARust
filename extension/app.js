@@ -24,3 +24,7 @@ $("minimize").addEventListener("click",async()=>{const win=await chrome.windows.
 $("close").addEventListener("click",async()=>{const win=await chrome.windows.getCurrent();if(Number.isInteger(win.id))await chrome.windows.remove(win.id)});
 chrome.runtime.onMessage.addListener(message=>{if(message?.type==="native-status")nativeStatus(Boolean(message.connected))});
 (async()=>{try{const result=await send({type:"get-status"});nativeStatus(Boolean(result?.nativeConnected));const saved=await chrome.storage.local.get(["whatsarustTopmost",PRIVACY_KEY]);topmost.checked=Boolean(saved.whatsarustTopmost);renderPrivacy({...privacyDefaults,...(saved[PRIVACY_KEY]||{})});if(topmost.checked&&result?.nativeConnected)await send({type:"native-topmost",enabled:true})}catch{nativeStatus(false);renderPrivacy(privacyDefaults)}})();
+
+chrome.storage.onChanged.addListener((changes,area)=>{
+  if(area==="local"&&changes.whatsarustTopmost)topmost.checked=Boolean(changes.whatsarustTopmost.newValue);
+});

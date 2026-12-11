@@ -5,19 +5,16 @@
   "description": "A lightweight Windows companion for WhatsApp Web with privacy filters and Always-on-Top controls.",
   "permissions": ["storage", "nativeMessaging"],
   "host_permissions": ["https://web.whatsapp.com/*"],
-  "icons": {
-    "48": "icons/whatsapp-48.png"
-  },
+  "icons": { "48": "icons/whatsapp-48.png" },
   "action": {
-    "default_title": "Open WhatsARusT",
-    "default_icon": { "16": "icons/whatsapp-48.png", "32": "icons/whatsapp-48.png" }
+    "default_title": "WhatsARusT - WhatsApp Always on Top",
+    "default_icon": { "16": "icons/whatsapp-48.png", "32": "icons/whatsapp-48.png" },
+    "default_popup": "popup.html"
   },
-  "content_scripts": [
-    {
-      "matches": ["https://web.whatsapp.com/*"],
-      "js": ["privacy.js"],
-      "run_at": "document_start"
-    }
-  ],
+  "content_scripts": [{
+    "matches": ["https://web.whatsapp.com/*"],
+    "js": ["privacy.js"],
+    "run_at": "document_start"
+  }],
   "background": { "service_worker": "sw.js" }
 }
