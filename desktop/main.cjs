@@ -2,8 +2,6 @@ const { app, BrowserWindow, desktopCapturer, dialog, ipcMain, session, shell } =
 const path = require('node:path');
 
 const WHATSAPP_URL = 'https://web.whatsapp.com/';
-const ALLOWED_ORIGINS = new Set(['https://web.whatsapp.com', 'https://whatsapp.com']);
-
 let mainWindow;
 
 function isWhatsAppUrl(value) {
@@ -116,7 +114,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
     const origin = webContents.getURL();
     const allowed = isWhatsAppUrl(origin);
-    callback(allowed && ['media', 'display-capture', 'notifications'].includes(permission));
+    callback(allowed && ['media', 'display-capture'].includes(permission));
   });
 
   session.defaultSession.setDisplayMediaRequestHandler(chooseDisplaySource);
