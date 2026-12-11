@@ -20,6 +20,10 @@ async function refreshStatus() {
   }
 }
 
+document.querySelector("#drag-region").addEventListener("mousedown", (event) => {
+  if (event.button === 0) request("/api/window/drag", "POST");
+});
+
 document.querySelector("#minimize").addEventListener("click", () => request("/api/window/minimize", "POST"));
 document.querySelector("#close").addEventListener("click", () => request("/api/window/close", "POST"));
 document.querySelector("#topmost").addEventListener("click", async (event) => {
