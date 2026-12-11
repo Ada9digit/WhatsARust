@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$repoZip = 'https://codeload.github.com/Ada9digit/WhatsARust/zip/refs/heads/feature/browser-companion'
+$repoZip = 'https://codeload.github.com/Ada9digit/WhatsARust/zip/refs/heads/feature/native-runner'
 $work = Join-Path $env:TEMP ('WhatsARusT-Setup-' + [guid]::NewGuid().ToString('N'))
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\WhatsARusT'
 New-Item -ItemType Directory -Force -Path $work, $installDir | Out-Null
@@ -38,12 +38,19 @@ try {
 
     $hostSource = Join-Path $source.FullName 'native-host\bin\WhatsAppFloat.Host.exe'
     if (-not (Test-Path -LiteralPath $hostSource)) {
-        throw 'Windows native helper was not found in the GitHub package. Check the latest GitHub Actions package build.'
+        throw 'Windows native helper was not found in the GitHub package. Check the latest GitHub Actions build.'
     }
+    $runnerSource = Join-Path $source.FullName 'native-runner\bin\WhatsARusT.Runner.exe'
+    if (-not (Test-Path -LiteralPath $runnerSource)) {
+        throw 'WhatsARusT.Runner.exe was not found in the GitHub package. Check the latest GitHub Actions build.'
+    }
+
     $hostDir = Join-Path $installDir 'native-host'
     New-Item -ItemType Directory -Force -Path $hostDir | Out-Null
     $hostExe = Join-Path $hostDir 'WhatsAppFloat.Host.exe'
     Copy-Item -LiteralPath $hostSource -Destination $hostExe -Force
+    $runnerExe = Join-Path $installDir 'WhatsARusT.Runner.exe'
+    Copy-Item -LiteralPath $runnerSource -Destination $runnerExe -Force
 
     $nativeManifest = @{
         name = 'com.ada9digit.whatsappfloat'
@@ -55,7 +62,6 @@ try {
     $nativeManifestPath = Join-Path $hostDir 'native-host.json'
     [System.IO.File]::WriteAllText($nativeManifestPath, $nativeManifest, [System.Text.UTF8Encoding]::new($false))
 
-    # Register both supported Chromium browsers for the current Windows user.
     $registryKeys = @(
         'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.ada9digit.whatsappfloat',
         'HKCU:\Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.ada9digit.whatsappfloat'
@@ -75,20 +81,32 @@ try {
     )
     $browser = $browserCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
 
+    $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+    New-Item -ItemType Directory -Force -Path $startMenu | Out-Null
+    $shortcutPath = Join-Path $startMenu 'WhatsARusT.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($shortcutPath)
+    $shortcut.TargetPath = $runnerExe
+    $shortcut.WorkingDirectory = $installDir
+    $shortcut.Description = 'Open WhatsARusT desktop companion'
+    $shortcut.IconLocation = "$runnerExe,0"
+    $shortcut.Save()
+
     Write-Host ''
     Write-Host 'WhatsARusT files and Native Messaging registration installed.' -ForegroundColor Green
     Write-Host "Extension folder: $extensionDir"
     Write-Host "Native helper:    $hostExe"
-    Write-Host "Stable extension ID: $extensionId"
+    Write-Host "Desktop runner:   $runnerExe"
+    Write-Host "Start Menu:       $shortcutPath"
     Write-Host ''
     Write-Host 'ONE-TIME BROWSER SETUP:' -ForegroundColor Cyan
     Write-Host '1. Enable Developer mode on the browser extensions page.'
     Write-Host '2. Select Load unpacked and choose the extension folder shown above.'
     Write-Host '3. Do not move or delete the extension folder after loading it.'
+    Write-Host '4. Launch WhatsARusT from the Start Menu shortcut.'
     Write-Host ''
-    Write-Host 'No extension ID copy/paste is required. The extension starts the native helper through Native Messaging when its service worker starts.'
-    Write-Host 'The helper remains active while the browser keeps the Native Messaging connection open and checks WhatsApp windows every 500 ms.'
-    Write-Host 'The helper is not intended to be launched manually; the browser starts it with the required standard input/output pipes.'
+    Write-Host 'The runner places an icon in the Windows notification area. Double-click it to open the dashboard; right-click for the dashboard, WhatsApp Web, or Exit.'
+    Write-Host 'The browser extension and browser process must remain available. The runner does not embed a browser engine.'
 
     if ($browser) {
         $extensionsUrl = if ((Split-Path $browser -Leaf) -eq 'brave.exe') { 'brave://extensions' } else { 'chrome://extensions' }

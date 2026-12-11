@@ -27,12 +27,21 @@ jobs:
           cl /nologo /std:c++20 /O2 /EHsc /MT /W4 /DUNICODE /D_UNICODE /Fe:native-host\bin\WhatsAppFloat.Host.exe native-host\WhatsAppFloat.Host.cpp user32.lib
           if errorlevel 1 exit /b 1
 
+      - name: Compile native runner
+        shell: cmd
+        run: |
+          if not exist native-runner\bin mkdir native-runner\bin
+          cl /nologo /std:c++20 /O2 /EHsc /MT /W4 /DUNICODE /D_UNICODE /SUBSYSTEM:WINDOWS /Fe:native-runner\bin\WhatsARusT.Runner.exe native-runner\WhatsARusT.Runner.cpp user32.lib shell32.lib advapi32.lib
+          if errorlevel 1 exit /b 1
+
       - name: Stage portable package
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist/WhatsARusT/native-host/bin | Out-Null
+          New-Item -ItemType Directory -Force dist/WhatsARusT/native-host/bin, dist/WhatsARusT/native-runner/bin | Out-Null
           Copy-Item extension dist/WhatsARusT/ -Recurse
           Copy-Item native-host/bin/WhatsAppFloat.Host.exe dist/WhatsARusT/native-host/bin/
+          Copy-Item native-runner/bin/WhatsARusT.Runner.exe dist/WhatsARusT/native-runner/bin/
+          Copy-Item installer dist/WhatsARusT/ -Recurse
           Copy-Item README.md dist/WhatsARusT/
           Compress-Archive -Path dist/WhatsARusT -DestinationPath dist/WhatsARusT-Portable-x64.zip
           Copy-Item installer/Install-WhatsARusT.bat dist/
