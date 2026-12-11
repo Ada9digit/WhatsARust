@@ -15,6 +15,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Set up Node.js for desktop client
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Electron desktop installer
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run check
+          npm run dist
+
       - name: Configure MSVC
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -31,6 +43,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/WhatsAppFloat/native-host/bin | Out-Null
+          Copy-Item desktop/dist/*.exe dist/WhatsApp-Float-Desktop-Setup-x64.exe
           Copy-Item native-host/bin/WhatsAppFloat.Host.exe dist/WhatsAppFloat/native-host/bin/
           Copy-Item extension dist/WhatsAppFloat/ -Recurse
           Copy-Item installer dist/WhatsAppFloat/ -Recurse
@@ -67,3 +80,4 @@ jobs:
             dist/Install-WhatsAppFloat.ps1
             dist/Uninstall-WhatsAppFloat.ps1
             dist/WhatsAppFloat-Portable-x64.zip
+            dist/WhatsApp-Float-Desktop-Setup-x64.exe
