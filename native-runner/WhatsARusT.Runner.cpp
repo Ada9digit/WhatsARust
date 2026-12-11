@@ -180,7 +180,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
 
     windowHandle = CreateWindowExW(0, kWindowClass, L"WhatsARusT", 0,
-        0, 0, 0, 0, HWND_MESSAGE, nullptr, instance, nullptr);
+        0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
     if (!windowHandle) {
         ReleaseMutex(mutex);
         CloseHandle(mutex);
