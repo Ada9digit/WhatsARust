@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
   "name": "WhatsARusT",
-  "version": "4.1.0",
+  "version": "4.1.1",
   "description": "A lightweight Windows companion for WhatsApp Web with privacy filters and Always-on-Top controls.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu1VLINHcpxkXwMdlaeUrRFJ+gBFH33HTk3xthov99qSeIboyt98UPTPXJTacKUW892/3TL2zo3K9YTSekxnjjJz6phDQ+Kpr3FQ2X9ZE3HnpKxJTl2FZ1G3OfEXRUCfr9C7wy92sA9sY06DDwZeU+yyTkFcJXFAzquY1hodt3CQP0CHs3irHLRMaeb66jpLpcuQr67oF34xpeJElZIbsri+ipHv7vzHhDDTwLLt3BK7dOeOy5nysCGQMDHWMKaFZjG2XR14C2dJBHVVKg7tKhb6KDnxajkt9n4p5oe3Nbr5rpeL4/Pzdp8LoNfHCbyHcK8rU3fnRJe5Cq9u4q6LxuwIDAQAB",
   "permissions": ["storage", "nativeMessaging"],
   "host_permissions": ["https://web.whatsapp.com/*"],
   "icons": { "48": "icons/whatsapp-48.png" },
