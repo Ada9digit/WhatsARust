@@ -26,7 +26,7 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate extension manifest and installer scripts
         shell: pwsh
         run: |
@@ -91,7 +91,7 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path extension/* -DestinationPath WhatsARusT-Extension.zip
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: WhatsARusT-Windows-x64
           path: |
