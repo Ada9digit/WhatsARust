@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$repoZip = 'https://codeload.github.com/Ada9digit/WhatsARust/zip/refs/heads/feature/native-runner'
+$repoZip = 'https://codeload.github.com/Ada9digit/WhatsARust/zip/refs/heads/main'
 $work = Join-Path $env:TEMP ('WhatsARusT-Setup-' + [guid]::NewGuid().ToString('N'))
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\WhatsARusT'
 New-Item -ItemType Directory -Force -Path $work, $installDir | Out-Null

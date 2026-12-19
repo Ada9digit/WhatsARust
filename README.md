@@ -7,7 +7,7 @@
 Download and run the [Windows BAT installer](installer/Install-WhatsARusT.bat):
 
 ```cmd
-curl.exe -L -o Install-WhatsARusT.bat "https://raw.githubusercontent.com/Ada9digit/WhatsARust/feature/native-runner/installer/Install-WhatsARusT.bat"
+curl.exe -L -o Install-WhatsARusT.bat "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main/installer/Install-WhatsARusT.bat"
 Install-WhatsARusT.bat
 ```
 
