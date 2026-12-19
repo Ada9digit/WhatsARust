@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b20">
+  <title>WhatsARusT</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <main class="window">
+    <header class="titlebar">
+      <div class="brand" id="drag-region"><span class="brand-mark">W</span><span>WhatsARusT</span></div>
+      <div class="window-actions">
+        <button class="icon-button" id="topmost" title="Always on top" aria-label="Toggle always on top">Pin</button>
+        <button class="icon-button" id="minimize" title="Minimize" aria-label="Minimize">−</button>
+        <button class="icon-button close" id="close" title="Close" aria-label="Close">×</button>
+      </div>
+    </header>
+    <section class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-heading"><h1>Messages</h1><span class="status-dot" aria-label="Local app running"></span></div>
+        <label class="search"><span>Search</span><input type="search" placeholder="Search conversations" disabled></label>
+        <nav class="nav-tabs" aria-label="Main navigation">
+          <button class="tab active" aria-current="page">Chats</button>
+          <button class="tab" disabled>Calls</button>
+          <button class="tab" disabled>Settings</button>
+        </nav>
+        <div class="empty-list">
+          <div class="empty-icon">⌕</div>
+          <strong>No conversations yet</strong>
+          <p>Conversation data will appear here after a WhatsApp protocol adapter is connected.</p>
+        </div>
+        <footer class="sidebar-footer"><span class="status-dot"></span><span id="connection-label">Starting local core…</span></footer>
+      </aside>
+      <section class="conversation" aria-label="Conversation">
+        <div class="welcome">
+          <div class="welcome-mark">W</div>
+          <h2>Your messages, your desktop.</h2>
+          <p>WhatsARusT is running its own interface. It does not load or embed WhatsApp Web.</p>
+          <div class="notice">
+            <strong>Protocol adapter not connected</strong>
+            <span>The UI and native window host are the first milestone. Account authentication, message sync, and media transport are not implemented yet.</span>
+          </div>
+        </div>
+        <div class="composer">
+          <button class="attach" disabled aria-label="Attach file">＋</button>
+          <input type="text" placeholder="Messaging is unavailable until the protocol adapter is implemented" disabled>
+          <button class="send" disabled>Send</button>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script src="/app.js" defer></script>
+</body>
+</html>
