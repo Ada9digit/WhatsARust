@@ -12,6 +12,9 @@ try {
     $source = Get-ChildItem -LiteralPath $work -Directory | Where-Object { $_.Name -like 'WhatsARust-*' } | Select-Object -First 1
     if (-not $source) { throw 'GitHub source archive could not be extracted.' }
 
+    # Close a running old version so its files can be replaced.
+    Get-Process -Name 'WhatsARusT.Runner','WhatsAppFloat.Host' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
     $extensionDir = Join-Path $installDir 'extension'
     if (Test-Path $extensionDir) { Remove-Item $extensionDir -Recurse -Force }
     Copy-Item -LiteralPath (Join-Path $source.FullName 'extension') -Destination $installDir -Recurse -Force

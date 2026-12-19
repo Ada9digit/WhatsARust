@@ -13,6 +13,8 @@ Install-WhatsARusT.bat
 
 Files are installed under `%LOCALAPPDATA%\Programs\WhatsARusT`. Administrator permission is not required.
 
+**Updating:** run the same installer again. It closes the running old version, deletes the old `extension` folder, and installs the newest version from `main`. After an update, open the browser extensions page and press **Reload** on WhatsARusT. If you have never loaded the extension, follow First-run setup below.
+
 ## Desktop runner
 
 The installer places `WhatsARusT.Runner.exe` in the installation directory and creates a Start Menu shortcut.
