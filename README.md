@@ -61,15 +61,9 @@ The extension requests access to `https://web.whatsapp.com/*` to apply these fil
 - Current Brave or Google Chrome, with the extension loaded in the default profile
 - Internet access and a WhatsApp account
 
-## Build and validation
+## Good to know
 
-GitHub Actions compiles both Windows executables with MSVC on `windows-latest`, validates installer scripts and extension JavaScript, and packages build artifacts. No local compiler or Rust toolchain is required.
-
-## Functional boundary
-
-WhatsARusT is a desktop companion and launcher, not an independent WhatsApp client. The official WhatsApp Web application remains responsible for sign-in, chats, voice/video calls, screen sharing, camera preview, and remote participant display. WhatsApp does not expose a supported public API for implementing a separate personal-account client.
-
-## Limitations requiring Windows verification
+- WhatsARusT is a companion and launcher, not a separate WhatsApp client: sign-in, chats and calls are handled by the official WhatsApp Web.
 
 - Browser app-window launch depends on the extension being loaded in the default browser profile.
 - Browser selection prefers Brave, then Chrome; profile selection is not configurable in this runner version.
