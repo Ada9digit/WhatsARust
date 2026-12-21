@@ -23,7 +23,7 @@ function connectHost() {
     });
     return true;
   } catch (error) {
-    console.warn("WhatsARusT native helper unavailable:", error);
+    console.warn("WhatsAppRS native helper unavailable:", error);
     port = null;
     return false;
   }

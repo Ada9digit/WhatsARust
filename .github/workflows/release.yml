@@ -21,25 +21,25 @@ jobs:
           cargo build --workspace --release --locked
           New-Item -ItemType Directory -Force native-host/bin, native-runner/bin | Out-Null
           Copy-Item target/release/whatsappfloat-host.exe native-host/bin/WhatsAppFloat.Host.exe -Force
-          Copy-Item target/release/whatsarust-runner.exe native-runner/bin/WhatsARusT.Runner.exe -Force
+          Copy-Item target/release/whatsapprs-runner.exe native-runner/bin/WhatsAppRS.Runner.exe -Force
           New-Item -ItemType Directory -Force installer/bin | Out-Null
-          Copy-Item target/release/whatsarust-installer.exe installer/bin/Install-WhatsARusT.exe -Force
+          Copy-Item target/release/whatsapprs-installer.exe installer/bin/Install-WhatsAppRS.exe -Force
 
       - name: Stage portable package
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist/WhatsARusT/native-host/bin, dist/WhatsARusT/native-runner/bin | Out-Null
-          Copy-Item extension dist/WhatsARusT/ -Recurse
-          Copy-Item native-host/bin/WhatsAppFloat.Host.exe dist/WhatsARusT/native-host/bin/
-          Copy-Item native-runner/bin/WhatsARusT.Runner.exe dist/WhatsARusT/native-runner/bin/
-          Copy-Item README.md dist/WhatsARusT/
-          Compress-Archive -Path dist/WhatsARusT -DestinationPath dist/WhatsARusT-Portable-x64.zip
-          Copy-Item installer/bin/Install-WhatsARusT.exe dist/
+          New-Item -ItemType Directory -Force dist/WhatsAppRS/native-host/bin, dist/WhatsAppRS/native-runner/bin | Out-Null
+          Copy-Item extension dist/WhatsAppRS/ -Recurse
+          Copy-Item native-host/bin/WhatsAppFloat.Host.exe dist/WhatsAppRS/native-host/bin/
+          Copy-Item native-runner/bin/WhatsAppRS.Runner.exe dist/WhatsAppRS/native-runner/bin/
+          Copy-Item README.md dist/WhatsAppRS/
+          Compress-Archive -Path dist/WhatsAppRS -DestinationPath dist/WhatsAppRS-Portable-x64.zip
+          Copy-Item installer/bin/Install-WhatsAppRS.exe dist/
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: |
-            dist/WhatsARusT-Portable-x64.zip
-            dist/Install-WhatsARusT.exe
+            dist/WhatsAppRS-Portable-x64.zip
+            dist/Install-WhatsAppRS.exe

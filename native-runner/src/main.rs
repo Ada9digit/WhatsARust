@@ -1,4 +1,4 @@
-//! WhatsARusT tray runner.
+//! WhatsAppRS tray runner.
 //!
 //! Puts an icon in the notification area and opens the extension dashboard or
 //! WhatsApp Web in an installed Brave or Chrome app window. No browser engine
@@ -40,8 +40,8 @@ mod app {
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-    const CLASS: &str = "WhatsARusT.NativeRunner";
-    const MUTEX: &str = "Local\\WhatsARusT.NativeRunner";
+    const CLASS: &str = "WhatsAppRS.NativeRunner";
+    const MUTEX: &str = "Local\\WhatsAppRS.NativeRunner";
     const TRAY_MSG: u32 = WM_APP + 1;
     const ID_OPEN_APP: usize = 1001;
     const ID_OPEN_WA: usize = 1002;
@@ -52,7 +52,7 @@ mod app {
     }
 
     fn message_box(owner: HWND, text: &str, flags: u32) {
-        unsafe { MessageBoxW(owner, w(text).as_ptr(), w("WhatsARusT").as_ptr(), flags) };
+        unsafe { MessageBoxW(owner, w(text).as_ptr(), w("WhatsAppRS").as_ptr(), flags) };
     }
 
     fn registry_path(key: &str) -> Option<PathBuf> {
@@ -122,7 +122,7 @@ mod app {
             if (menu as usize) == 0 {
                 return;
             }
-            AppendMenuW(menu, MF_STRING, ID_OPEN_APP, w("Open WhatsARusT").as_ptr());
+            AppendMenuW(menu, MF_STRING, ID_OPEN_APP, w("Open WhatsAppRS").as_ptr());
             AppendMenuW(menu, MF_STRING, ID_OPEN_WA, w("Open WhatsApp Web").as_ptr());
             AppendMenuW(menu, MF_SEPARATOR, 0, null());
             AppendMenuW(menu, MF_STRING, ID_EXIT, w("Exit").as_ptr());
@@ -156,7 +156,7 @@ mod app {
         d.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         d.uCallbackMessage = TRAY_MSG;
         d.hIcon = unsafe { LoadIconW(null_mut(), IDI_APPLICATION) };
-        for (i, c) in "WhatsARusT".encode_utf16().enumerate() {
+        for (i, c) in "WhatsAppRS".encode_utf16().enumerate() {
             d.szTip[i] = c;
         }
         unsafe {
@@ -233,7 +233,7 @@ mod app {
             let hwnd = CreateWindowExW(
                 0,
                 class.as_ptr(),
-                w("WhatsARusT").as_ptr(),
+                w("WhatsAppRS").as_ptr(),
                 0,
                 0,
                 0,
@@ -266,7 +266,7 @@ fn main() {
 
 #[cfg(not(windows))]
 fn main() {
-    eprintln!("WhatsARusT.Runner only runs on Windows.");
+    eprintln!("WhatsAppRS.Runner only runs on Windows.");
     std::process::exit(1);
 }
 

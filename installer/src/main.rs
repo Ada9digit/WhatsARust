@@ -1,5 +1,5 @@
-//! WhatsARusT installer: `Install-WhatsARusT.exe` installs or updates,
-//! `Install-WhatsARusT.exe --uninstall` removes everything it installed.
+//! WhatsAppRS installer: `Install-WhatsAppRS.exe` installs or updates,
+//! `Install-WhatsAppRS.exe --uninstall` removes everything it installed.
 //!
 //! Only files from the `main` branch of the GitHub repo are downloaded (with the
 //! `curl.exe` that ships with Windows 10/11), checked, and then swapped in.
@@ -13,7 +13,9 @@ use std::process::Command;
 const RAW: &str = "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main";
 const HOST_NAME: &str = "com.ada9digit.whatsappfloat";
 const HOST_EXE: &str = "WhatsAppFloat.Host.exe";
-const RUNNER_EXE: &str = "WhatsARusT.Runner.exe";
+const RUNNER_EXE: &str = "WhatsAppRS.Runner.exe";
+/// Names used before the project was renamed from WhatsARusT; cleaned up on install/uninstall.
+const LEGACY_RUNNER_EXE: &str = "WhatsARusT.Runner.exe";
 const EXTENSION_FILES: [&str; 10] = [
     "manifest.json",
     "app.html",
@@ -57,7 +59,7 @@ fn json_escape(s: &str) -> String {
 
 fn native_manifest(host_exe: &Path, id: &str) -> String {
     format!(
-        "{{\n  \"name\": \"{HOST_NAME}\",\n  \"description\": \"WhatsARusT Windows Always-on-Top helper\",\n  \"path\": \"{}\",\n  \"type\": \"stdio\",\n  \"allowed_origins\": [\"chrome-extension://{id}/\"]\n}}\n",
+        "{{\n  \"name\": \"{HOST_NAME}\",\n  \"description\": \"WhatsAppRS Windows Always-on-Top helper\",\n  \"path\": \"{}\",\n  \"type\": \"stdio\",\n  \"allowed_origins\": [\"chrome-extension://{id}/\"]\n}}\n",
         json_escape(&host_exe.to_string_lossy())
     )
 }
@@ -69,11 +71,11 @@ fn env_path(name: &str) -> Res<PathBuf> {
 }
 
 fn install_dir() -> Res<PathBuf> {
-    Ok(env_path("LOCALAPPDATA")?.join(r"Programs\WhatsARusT"))
+    Ok(env_path("LOCALAPPDATA")?.join(r"Programs\WhatsAppRS"))
 }
 
 fn shortcut_path() -> Res<PathBuf> {
-    Ok(env_path("APPDATA")?.join(r"Microsoft\Windows\Start Menu\Programs\WhatsARusT.lnk"))
+    Ok(env_path("APPDATA")?.join(r"Microsoft\Windows\Start Menu\Programs\WhatsAppRS.lnk"))
 }
 
 fn download(url: &str, dest: &Path) -> Res<()> {
@@ -101,9 +103,28 @@ fn is_windows_exe(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// Removes the install folder and shortcut of the old "WhatsARusT" name, if present.
+fn remove_legacy() {
+    if let Ok(local) = env_path("LOCALAPPDATA") {
+        let _ = fs::remove_dir_all(local.join(r"Programs\WhatsARusT"));
+    }
+    if let Ok(appdata) = env_path("APPDATA") {
+        let _ =
+            fs::remove_file(appdata.join(r"Microsoft\Windows\Start Menu\Programs\WhatsARusT.lnk"));
+    }
+}
+
 fn kill_running() {
     let _ = Command::new("taskkill")
-        .args(["/F", "/IM", RUNNER_EXE, "/IM", HOST_EXE])
+        .args([
+            "/F",
+            "/IM",
+            RUNNER_EXE,
+            "/IM",
+            HOST_EXE,
+            "/IM",
+            LEGACY_RUNNER_EXE,
+        ])
         .output();
 }
 
@@ -132,7 +153,7 @@ fn reg_set(base: &str, value: &Path) -> Res<()> {
 fn make_shortcut(lnk: &Path, target: &Path, dir: &Path) -> Res<()> {
     let q = |p: &Path| p.to_string_lossy().replace('\'', "''");
     let script = format!(
-        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');$s.TargetPath='{t}';$s.WorkingDirectory='{}';$s.Description='WhatsARusT';$s.IconLocation='{t},0';$s.Save()",
+        "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');$s.TargetPath='{t}';$s.WorkingDirectory='{}';$s.Description='WhatsAppRS';$s.IconLocation='{t},0';$s.Save()",
         q(lnk),
         q(dir),
         t = q(target)
@@ -168,10 +189,10 @@ fn find_browser() -> Option<PathBuf> {
 
 fn install() -> Res<()> {
     let dir = install_dir()?;
-    let stage = std::env::temp_dir().join(format!("WhatsARusT-Setup-{}", std::process::id()));
+    let stage = std::env::temp_dir().join(format!("WhatsAppRS-Setup-{}", std::process::id()));
     let _ = fs::remove_dir_all(&stage);
 
-    println!("Downloading WhatsARusT from GitHub...");
+    println!("Downloading WhatsAppRS from GitHub...");
     for f in EXTENSION_FILES {
         download(
             &format!("{RAW}/extension/{f}"),
@@ -199,6 +220,7 @@ fn install() -> Res<()> {
 
     println!("Closing the old version and replacing it...");
     kill_running();
+    remove_legacy();
     let ext_dir = dir.join("extension");
     let host_dir = dir.join("native-host");
     let _ = fs::remove_dir_all(&ext_dir);
@@ -226,14 +248,15 @@ fn install() -> Res<()> {
         println!("Warning: {e}");
     }
 
-    println!("\nWhatsARusT is installed.");
+    println!("\nWhatsAppRS is installed.");
     println!("  Extension folder: {}", ext_dir.display());
     println!("  Desktop runner:   {}", runner_exe.display());
     println!("\nOne-time browser step:");
     println!("  1. Turn on Developer mode on the extensions page.");
     println!("  2. Choose Load unpacked and pick the extension folder above.");
-    println!("     (Already loaded? Just press Reload on WhatsARusT.)");
-    println!("  3. Start WhatsARusT from the Start Menu.");
+    println!("     (Updating from the old WhatsARusT name? Remove the old entry and load this folder once.)");
+    println!("     (Already loaded from this folder? Just press Reload on WhatsAppRS.)");
+    println!("  3. Start WhatsAppRS from the Start Menu.");
     if let Some(b) = find_browser() {
         let page = if b.file_name().is_some_and(|n| n == "brave.exe") {
             "brave://extensions"
@@ -249,6 +272,7 @@ fn install() -> Res<()> {
 
 fn uninstall() -> Res<()> {
     kill_running();
+    remove_legacy();
     for base in REG_KEYS {
         let _ = Command::new("reg")
             .args(["delete", &format!(r"{base}\{HOST_NAME}"), "/f"])
@@ -259,7 +283,7 @@ fn uninstall() -> Res<()> {
     if dir.exists() {
         fs::remove_dir_all(&dir).map_err(|e| format!("Could not remove {}: {e}", dir.display()))?;
     }
-    println!("WhatsARusT was removed.");
+    println!("WhatsAppRS was removed.");
     println!("Remove the extension itself from brave://extensions or chrome://extensions.");
     Ok(())
 }
@@ -284,7 +308,7 @@ fn main() {
         Action::Install => install(),
         Action::Uninstall => uninstall(),
         Action::Help => {
-            println!("Install-WhatsARusT.exe            install or update\nInstall-WhatsARusT.exe --uninstall remove WhatsARusT");
+            println!("Install-WhatsAppRS.exe            install or update\nInstall-WhatsAppRS.exe --uninstall remove WhatsAppRS");
             return;
         }
     };

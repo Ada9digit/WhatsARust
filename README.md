@@ -1,6 +1,6 @@
-# WhatsARusT
+# WhatsAppRS
 
-**Keep WhatsApp Web always on top, and blur what's private. A small, free Windows companion written in Rust.**
+**Formerly WhatsARusT.** Keep WhatsApp Web always on top, and blur what's private. A small, free Windows companion written in Rust.**
 
 [![Build](https://github.com/Ada9digit/WhatsARust/actions/workflows/build-native-host.yml/badge.svg)](https://github.com/Ada9digit/WhatsARust/actions/workflows/build-native-host.yml)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
@@ -22,8 +22,8 @@
 Open **Command Prompt** and run:
 
 ```cmd
-curl.exe -L -o Install-WhatsARusT.exe "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main/installer/bin/Install-WhatsARusT.exe"
-Install-WhatsARusT.exe
+curl.exe -L -o Install-WhatsAppRS.exe "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main/installer/bin/Install-WhatsAppRS.exe"
+Install-WhatsAppRS.exe
 ```
 
 Running it again later **updates**: the old version is closed and removed, the new one is installed.
@@ -32,7 +32,7 @@ Running it again later **updates**: the old version is closed and removed, the n
 
 1. On the extensions page the installer opens, turn on **Developer mode**.
 2. Choose **Load unpacked** and pick the `extension` folder shown by the installer.
-3. Start **WhatsARusT** from the Start Menu. After an update, press **Reload** on the extension.
+3. Start **WhatsAppRS** from the Start Menu. After an update, press **Reload** on the extension.
 
 ## Use it
 
@@ -45,7 +45,7 @@ Running it again later **updates**: the old version is closed and removed, the n
 With the installer file from above in the same folder:
 
 ```cmd
-Install-WhatsARusT.exe --uninstall
+Install-WhatsAppRS.exe --uninstall
 ```
 
 ## Good to know

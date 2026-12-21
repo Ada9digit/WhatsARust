@@ -1,4 +1,4 @@
-//! WhatsARusT native messaging helper.
+//! WhatsAppRS native messaging helper.
 //!
 //! The browser extension talks to this process over stdin/stdout (Chrome
 //! Native Messaging: 4-byte native-endian length + JSON). While "always on top"

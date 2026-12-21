@@ -2,7 +2,7 @@
 name = "whatsappfloat-host"
 version = "1.0.0"
 edition = "2021"
-description = "WhatsARusT native messaging helper: keeps WhatsApp Web windows always on top."
+description = "WhatsAppRS native messaging helper: keeps WhatsApp Web windows always on top."
 license = "MIT"
 publish = false
 

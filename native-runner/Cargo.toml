@@ -1,8 +1,8 @@
 [package]
-name = "whatsarust-runner"
+name = "whatsapprs-runner"
 version = "1.0.0"
 edition = "2021"
-description = "WhatsARusT tray runner: opens the dashboard and WhatsApp Web in Brave or Chrome."
+description = "WhatsAppRS tray runner: opens the dashboard and WhatsApp Web in Brave or Chrome."
 license = "MIT"
 publish = false
 
