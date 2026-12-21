@@ -24,7 +24,6 @@ const BROWSER_SUFFIXES: [&str; 2] = [
 #[cfg(windows)]
 mod app {
     use super::*;
-    use std::os::windows::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::Foundation::{
