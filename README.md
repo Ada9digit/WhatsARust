@@ -68,7 +68,7 @@ The extension requests access to `https://web.whatsapp.com/*` to apply these fil
 - Browser app-window launch depends on the extension being loaded in the default browser profile.
 - Browser selection prefers Brave, then Chrome; profile selection is not configurable in this runner version.
 - Always-on-Top window matching depends on browser window titles; call-window title variants need verification.
-- Native Messaging registration, tray behavior, and helper behavior must be verified on the target Windows installation.
+- Install is confirmed working with the two commands above. Tray behavior and the Always-on-Top helper are not yet confirmed on every Windows setup.
 - Privacy selectors must be checked against the current WhatsApp Web DOM.
 
 ## License
