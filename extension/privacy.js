@@ -34,9 +34,14 @@
       filter: blur(7px) !important;
     }
 
-    /* Restrict photo filtering to avatar containers in the chat list/header. */
+    /* Photos: avatar test ids, plus plain <img>/default-avatar icons, because WhatsApp Web no longer
+       ships data-testid on most elements. Emoji images are excluded. */
     html.war-hide-contact-photos #pane-side [data-testid="cell-frame-avatar"],
     html.war-hide-contact-photos #pane-side [data-testid="avatar"],
+    html.war-hide-contact-photos #pane-side img:not([class*="emoji"]),
+    html.war-hide-contact-photos #pane-side [data-icon^="default-"],
+    html.war-hide-contact-photos #main header img:not([class*="emoji"]),
+    html.war-hide-contact-photos #main header [data-icon^="default-"],
     html.war-hide-contact-photos header [data-testid="conversation-info-header"] [data-testid="avatar"] {
       filter: blur(9px) !important;
     }
@@ -63,6 +68,10 @@
     html.war-hide-contact-names header [data-testid="conversation-info-header"] span[dir="auto"][title]:hover,
     html.war-hide-contact-photos #pane-side [data-testid="cell-frame-avatar"]:hover,
     html.war-hide-contact-photos #pane-side [data-testid="avatar"]:hover,
+    html.war-hide-contact-photos #pane-side img:not([class*="emoji"]):hover,
+    html.war-hide-contact-photos #pane-side [data-icon^="default-"]:hover,
+    html.war-hide-contact-photos #main header img:not([class*="emoji"]):hover,
+    html.war-hide-contact-photos #main header [data-icon^="default-"]:hover,
     html.war-hide-contact-photos header [data-testid="conversation-info-header"] [data-testid="avatar"]:hover,
     html.war-hide-media [data-testid="msg-container"] img:hover,
     html.war-hide-media [data-testid="msg-container"] video:hover,
