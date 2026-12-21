@@ -1,5 +1,5 @@
 [workspace]
-members = ["native-host", "native-runner"]
+members = ["native-host", "native-runner", "installer"]
 resolver = "2"
 
 [profile.release]

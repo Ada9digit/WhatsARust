@@ -13,7 +13,7 @@
 |---|---|
 | **Always on top** | One click in the toolbar keeps your WhatsApp window above every other window. Turn it off and everything goes back exactly as it was. |
 | **Five privacy blurs** | Blur contact names, photos, media, chat previews and message text, each on its own. Hover over a blurred item to peek. |
-| **Tiny and native** | Tray app and helper are native Rust programs (about 300 KB each). No Electron, no bundled browser, no .NET. |
+| **Tiny and native** | The installer, tray app and helper are all native Rust programs (a few hundred KB each). No Electron, no bundled browser, no .NET. |
 | **Uses your browser** | Works with the Brave or Chrome you already have. Sign-in, chats and calls stay in the official WhatsApp Web. |
 | **Free, no admin needed** | Open source (MIT). Installs into your own user folder. |
 
@@ -22,8 +22,8 @@
 Open **Command Prompt** and run:
 
 ```cmd
-curl.exe -L -o Install-WhatsARusT.bat "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main/installer/Install-WhatsARusT.bat"
-Install-WhatsARusT.bat
+curl.exe -L -o Install-WhatsARusT.exe "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main/installer/bin/Install-WhatsARusT.exe"
+Install-WhatsARusT.exe
 ```
 
 Running it again later **updates**: the old version is closed and removed, the new one is installed.
@@ -42,9 +42,10 @@ Running it again later **updates**: the old version is closed and removed, the n
 
 ## Uninstall
 
+With the installer file from above in the same folder:
+
 ```cmd
-curl.exe -L -o Uninstall-WhatsARusT.bat "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main/installer/Uninstall-WhatsARusT.bat"
-Uninstall-WhatsARusT.bat
+Install-WhatsARusT.exe --uninstall
 ```
 
 ## Good to know

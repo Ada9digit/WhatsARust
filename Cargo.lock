@@ -99,6 +99,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "whatsarust-installer"
+version = "1.0.0"
+dependencies = [
+ "base64",
+ "sha2",
+]
+
+[[package]]
 name = "whatsarust-runner"
 version = "1.0.0"
 dependencies = [

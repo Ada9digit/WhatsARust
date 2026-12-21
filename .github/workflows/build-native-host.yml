@@ -31,7 +31,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Validate extension manifest and installer scripts
+      - name: Validate extension manifest
         shell: pwsh
         run: |
           $manifest = Get-Content extension/manifest.json -Raw | ConvertFrom-Json
@@ -39,12 +39,6 @@ jobs:
           if ($manifest.action.default_popup -ne "popup.html") { throw "Toolbar popup is missing." }
           if (-not (Test-Path extension/app.html)) { throw "Companion UI is missing." }
           if (-not (Test-Path extension/privacy.js)) { throw "Privacy content script is missing." }
-          foreach ($script in @("installer/Install-WhatsARusT.ps1", "installer/Uninstall-WhatsARusT.ps1")) {
-            $tokens = $null
-            $errors = $null
-            [System.Management.Automation.Language.Parser]::ParseFile("$PWD/$script", [ref]$tokens, [ref]$errors) | Out-Null
-            if ($errors.Count) { throw ($errors | Out-String) }
-          }
           $runnerSource = Get-Content native-runner/src/main.rs -Raw
           $keyBytes = [Convert]::FromBase64String($manifest.key)
           $sha = [System.Security.Cryptography.SHA256]::Create()
@@ -70,13 +64,15 @@ jobs:
           New-Item -ItemType Directory -Force native-host/bin, native-runner/bin | Out-Null
           Copy-Item target/release/whatsappfloat-host.exe native-host/bin/WhatsAppFloat.Host.exe -Force
           Copy-Item target/release/whatsarust-runner.exe native-runner/bin/WhatsARusT.Runner.exe -Force
+          New-Item -ItemType Directory -Force installer/bin | Out-Null
+          Copy-Item target/release/whatsarust-installer.exe installer/bin/Install-WhatsARusT.exe -Force
       - name: Commit compiled Windows executables
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: pwsh
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f native-host/bin/WhatsAppFloat.Host.exe native-runner/bin/WhatsARusT.Runner.exe
+          git add -f native-host/bin/WhatsAppFloat.Host.exe native-runner/bin/WhatsARusT.Runner.exe installer/bin/Install-WhatsARusT.exe
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m "Build Windows executables [skip ci]"
@@ -94,6 +90,7 @@ jobs:
           path: |
             native-host/bin/WhatsAppFloat.Host.exe
             native-runner/bin/WhatsARusT.Runner.exe
+            installer/bin/Install-WhatsARusT.exe
             WhatsARusT-Extension.zip
           if-no-files-found: error
           retention-days: 30
