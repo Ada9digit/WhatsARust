@@ -1,76 +1,61 @@
 # WhatsARusT
 
-**WhatsARusT is a lightweight Windows desktop companion and browser extension for WhatsApp Web.** Its native runner (written in Rust) provides a system-tray entry point. The installed Brave or Chrome process provides rendering, JavaScript, WebRTC, authentication, chats, and calls. No Chromium, WebView2, Electron, Servo, .NET, or JavaScript engine is bundled.
+**Keep WhatsApp Web always on top, and blur what's private. A small, free Windows companion written in Rust.**
 
-## Quick install
+[![Build](https://github.com/Ada9digit/WhatsARust/actions/workflows/build-native-host.yml/badge.svg)](https://github.com/Ada9digit/WhatsARust/actions/workflows/build-native-host.yml)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
+![Rust](https://img.shields.io/badge/made%20with-Rust-orange)
+![License MIT](https://img.shields.io/badge/license-MIT-green)
 
-Download and run the [Windows BAT installer](installer/Install-WhatsARusT.bat):
+## Why you will like it
+
+| | |
+|---|---|
+| **Always on top** | One click in the toolbar keeps your WhatsApp window above every other window. Turn it off and everything goes back exactly as it was. |
+| **Five privacy blurs** | Blur contact names, photos, media, chat previews and message text, each on its own. Hover over a blurred item to peek. |
+| **Tiny and native** | Tray app and helper are native Rust programs (about 300 KB each). No Electron, no bundled browser, no .NET. |
+| **Uses your browser** | Works with the Brave or Chrome you already have. Sign-in, chats and calls stay in the official WhatsApp Web. |
+| **Free, no admin needed** | Open source (MIT). Installs into your own user folder. |
+
+## Install or update
+
+Open **Command Prompt** and run:
 
 ```cmd
 curl.exe -L -o Install-WhatsARusT.bat "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main/installer/Install-WhatsARusT.bat"
 Install-WhatsARusT.bat
 ```
 
-Files are installed under `%LOCALAPPDATA%\Programs\WhatsARusT`. Administrator permission is not required.
+Running it again later **updates**: the old version is closed and removed, the new one is installed.
 
-**Updating:** run the same installer again. It closes the running old version, deletes the old `extension` folder, and installs the newest version from `main`. After an update, open the browser extensions page and press **Reload** on WhatsARusT. If you have never loaded the extension, follow First-run setup below.
+**One-time browser step** (your browser does not allow this to be automatic):
 
-## Desktop runner
+1. On the extensions page the installer opens, turn on **Developer mode**.
+2. Choose **Load unpacked** and pick the `extension` folder shown by the installer.
+3. Start **WhatsARusT** from the Start Menu. After an update, press **Reload** on the extension.
 
-The installer places `WhatsARusT.Runner.exe` in the installation directory and creates a Start Menu shortcut.
+## Use it
 
-- Double-click the tray icon to open the WhatsARusT dashboard.
-- Right-click the tray icon to open the dashboard, open WhatsApp Web, or exit the runner.
-- The runner opens extension UI in a Brave or Chrome app window. It does not render web content itself.
-- The runner is single-instance and stays in the Windows notification area until Exit is selected.
-- The runner checks the standard Brave and Chrome installation locations and prefers Brave when both are installed.
+- **Toolbar icon:** toggle **Always on Top** and the five privacy blurs.
+- **Tray icon:** double-click for the dashboard; right-click for *Open WhatsApp Web* or *Exit*.
+- **Blurred item:** hover to reveal it for a moment.
 
-The extension must first be loaded into the browser's **default profile** using the one-time **Load unpacked** step. The runner targets that profile; a separately loaded extension in another browser profile will not be visible to it. Keep the installed extension directory in place.
+## Uninstall
 
-## First-run setup
-
-1. Run the BAT installer.
-2. On the browser extensions page opened by the installer, enable Developer mode.
-3. Select **Load unpacked** and choose the exact `extension` directory printed by the installer.
-4. Launch **WhatsARusT** from the Windows Start Menu.
-5. Double-click the tray icon to reopen the dashboard. Right-click it to open WhatsApp Web or exit.
-
-The manual **Load unpacked** step is required because a normal user-level BAT installer cannot silently install an unsigned unpacked extension in a consumer browser profile. The installer derives the extension ID from the stable public key in `manifest.json` and registers the Native Messaging helper for Brave and Chrome automatically.
-
-## What this build does
-
-- Native Windows system-tray runner for opening and focusing the companion dashboard.
-- Browser-toolbar popup with a WhatsApp **Always on Top** toggle.
-- Native Messaging helper that applies the Windows topmost flag to visible Chromium browser windows whose title contains "WhatsApp".
-- Five independent visual privacy filters: contact names, contact photos, media, chat-list message previews, and in-chat message text.
-- Persistent privacy and Always-on-Top settings in browser extension storage.
-
-## Always-on-Top behavior
-
-The extension service worker starts `WhatsAppFloat.Host.exe` through Native Messaging. The helper scans visible top-level windows belonging to supported Chromium browsers every 500 ms and matches window titles containing "WhatsApp". It applies `HWND_TOPMOST` while enabled and restores each window's previous topmost state when disabled or when the helper exits. The dashboard itself is not the target. The browser must remain running. Call pop-out windows are included only if their title contains "WhatsApp".
-
-## Privacy filter scope and limitations
-
-Privacy filters target chat-list names and avatar containers, the selected conversation title/avatar, message previews, media, and in-chat message text. Hover over a blurred target to reveal it temporarily. Filters use WhatsApp Web DOM selectors and may need maintenance when WhatsApp changes its page structure. They visually obscure content; they do not encrypt or delete data, and they do not protect content from screenshots, screen recording, browser extensions with broader access, or the WhatsApp service itself. Notification content rendered outside the WhatsApp Web page is not controlled.
-
-The extension requests access to `https://web.whatsapp.com/*` to apply these filters. It does not extract or transmit page content.
-
-## Requirements
-
-- Windows 10 or Windows 11, x64
-- Current Brave or Google Chrome, with the extension loaded in the default profile
-- Internet access and a WhatsApp account
+```cmd
+curl.exe -L -o Uninstall-WhatsARusT.bat "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main/installer/Uninstall-WhatsARusT.bat"
+Uninstall-WhatsARusT.bat
+```
 
 ## Good to know
 
-- WhatsARusT is a companion and launcher, not a separate WhatsApp client: sign-in, chats and calls are handled by the official WhatsApp Web.
-
-- Browser app-window launch depends on the extension being loaded in the default browser profile.
-- Browser selection prefers Brave, then Chrome; profile selection is not configurable in this runner version.
-- Always-on-Top window matching depends on browser window titles; call-window title variants need verification.
-- Install is confirmed working with the two commands above. Tray behavior and the Always-on-Top helper are not yet confirmed on every Windows setup.
-- Privacy selectors must be checked against the current WhatsApp Web DOM.
+- Needs Windows 10 or 11 (x64), Brave or Chrome (Brave is preferred), and a WhatsApp account.
+- The extension must be loaded in your browser's **default profile**.
+- The blur filters hide content on screen only. They do not stop screenshots, screen recording or other extensions, and they may need an update when WhatsApp changes its page.
+- The extension only runs on `web.whatsapp.com`, and it does not read or send your chats anywhere.
+- Always on top finds windows by their title ("WhatsApp"), so call windows with other titles may not be pinned.
+- Install is confirmed working. Tray behavior and Always on Top are not yet confirmed on every Windows setup. Please open an issue if something does not work.
 
 ## License
 
-See LICENSE.
+MIT. See [LICENSE](LICENSE).
