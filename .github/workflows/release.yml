@@ -15,24 +15,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Configure MSVC
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-
-      - name: Compile native helper
-        shell: cmd
+      - name: Build native executables (Rust, static CRT)
+        shell: pwsh
         run: |
-          if not exist native-host\bin mkdir native-host\bin
-          cl /nologo /std:c++20 /O2 /EHsc /MT /W4 /DUNICODE /D_UNICODE /Fe:native-host\bin\WhatsAppFloat.Host.exe native-host\WhatsAppFloat.Host.cpp user32.lib
-          if errorlevel 1 exit /b 1
-
-      - name: Compile native runner
-        shell: cmd
-        run: |
-          if not exist native-runner\bin mkdir native-runner\bin
-          cl /nologo /std:c++20 /O2 /EHsc /MT /W4 /DUNICODE /D_UNICODE /SUBSYSTEM:WINDOWS /Fe:native-runner\bin\WhatsARusT.Runner.exe native-runner\WhatsARusT.Runner.cpp user32.lib shell32.lib advapi32.lib
-          if errorlevel 1 exit /b 1
+          cargo build --workspace --release --locked
+          New-Item -ItemType Directory -Force native-host/bin, native-runner/bin | Out-Null
+          Copy-Item target/release/whatsappfloat-host.exe native-host/bin/WhatsAppFloat.Host.exe -Force
+          Copy-Item target/release/whatsarust-runner.exe native-runner/bin/WhatsARusT.Runner.exe -Force
 
       - name: Stage portable package
         shell: pwsh

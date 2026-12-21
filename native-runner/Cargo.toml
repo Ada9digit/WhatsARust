@@ -1,0 +1,21 @@
+[package]
+name = "whatsarust-runner"
+version = "1.0.0"
+edition = "2021"
+description = "WhatsARusT tray runner: opens the dashboard and WhatsApp Web in Brave or Chrome."
+license = "MIT"
+publish = false
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Registry",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+sha2 = "0.10"
+base64 = "0.22"

@@ -1,6 +1,6 @@
 # WhatsARusT
 
-**WhatsARusT is a lightweight Windows desktop companion and browser extension for WhatsApp Web.** Its native runner provides a system-tray entry point. The installed Brave or Chrome process provides rendering, JavaScript, WebRTC, authentication, chats, and calls. No Chromium, WebView2, Electron, Servo, .NET, or JavaScript engine is bundled.
+**WhatsARusT is a lightweight Windows desktop companion and browser extension for WhatsApp Web.** Its native runner (written in Rust) provides a system-tray entry point. The installed Brave or Chrome process provides rendering, JavaScript, WebRTC, authentication, chats, and calls. No Chromium, WebView2, Electron, Servo, .NET, or JavaScript engine is bundled.
 
 ## Quick install
 
