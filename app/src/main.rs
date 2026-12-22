@@ -118,8 +118,8 @@ impl Settings {
     /// JSON understood by `inject.js` (`window.__war.set`).
     fn to_json(&self) -> String {
         format!(
-            "{{\"contactNames\":{},\"contactPhotos\":{},\"media\":{},\"messagePreview\":{},\"inChatMessages\":{}}}",
-            self.names, self.photos, self.media, self.previews, self.text
+            "{{\"contactNames\":{},\"contactPhotos\":{},\"media\":{},\"messagePreview\":{},\"inChatMessages\":{},\"notify\":{}}}",
+            self.names, self.photos, self.media, self.previews, self.text, self.notify
         )
     }
 
@@ -130,6 +130,14 @@ impl Settings {
             self.hide_self, self.blur_bg
         )
     }
+}
+
+/// Split the page's `title\u{1}body` notification message (already trimmed by the page, trimmed again here).
+fn parse_notify(msg: &str) -> Option<(String, String)> {
+    let rest = msg.strip_prefix("notify:")?;
+    let (t, b) = rest.split_once('\u{1}').unwrap_or((rest, ""));
+    let cut = |s: &str, n: usize| s.chars().filter(|c| *c != '\0').take(n).collect::<String>();
+    Some((cut(t, 100), cut(b, 300)))
 }
 
 /// `dir/name`, or `dir/name (2).ext` etc. when that already exists.
@@ -592,6 +600,24 @@ mod win {
 
     static NOTIFY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
+    /// Windows toast through PowerShell. Text goes in environment variables, never into the script.
+    fn toast(title: &str, body: &str) {
+        use std::os::windows::process::CommandExt;
+        const SCRIPT: &str = "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]|Out-Null;\
+$x=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(1);\
+$t=$x.GetElementsByTagName('text');\
+$t.Item(0).AppendChild($x.CreateTextNode($env:WAR_T))|Out-Null;\
+$t.Item(1).AppendChild($x.CreateTextNode($env:WAR_B))|Out-Null;\
+$n=[Windows.UI.Notifications.ToastNotification]::new($x);\
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show($n)";
+        let _ = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", SCRIPT])
+            .env("WAR_T", title)
+            .env("WAR_B", body)
+            .creation_flags(0x0800_0000)
+            .spawn();
+    }
+
     fn pick_folder(owner: isize) -> Option<std::path::PathBuf> {
         use windows_sys::Win32::System::Com::CoTaskMemFree;
         use windows_sys::Win32::UI::Shell::{
@@ -744,6 +770,11 @@ mod win {
         };
         let built = builder
             .with_url(HOME)
+            .with_ipc_handler(|req| {
+                if let Some((t, b)) = parse_notify(req.body()) {
+                    toast(&t, &b);
+                }
+            })
             .with_permission_handler(|kind| match kind {
                 wry::PermissionKind::Notifications => {
                     if NOTIFY.load(std::sync::atomic::Ordering::Relaxed) {
@@ -861,6 +892,7 @@ mod win {
                     } else if id == *notify.id() {
                         settings.notify = notify.is_checked();
                         NOTIFY.store(settings.notify, std::sync::atomic::Ordering::Relaxed);
+                        chat_changed = true;
                     } else if id == *call_top.id() {
                         settings.call_top = call_top.is_checked();
                         call::CALL_TOP
@@ -974,6 +1006,16 @@ mod tests {
         let j = s.to_json();
         assert!(j.contains("\"contactNames\":true") && j.contains("\"contactPhotos\":false"));
         assert_eq!(s.call_json(), "{\"hideSelf\":true,\"blurBg\":true}");
+    }
+
+    #[test]
+    fn notify_messages() {
+        assert_eq!(
+            parse_notify("notify:Ann\u{1}hi there"),
+            Some(("Ann".into(), "hi there".into()))
+        );
+        assert_eq!(parse_notify("notify:x"), Some(("x".into(), "".into())));
+        assert_eq!(parse_notify("close"), None);
     }
 
     #[test]

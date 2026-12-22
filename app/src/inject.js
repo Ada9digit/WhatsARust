@@ -65,6 +65,39 @@
     for (const [key, cls] of Object.entries(CLS)) root.classList.toggle(cls, !!cur[key]);
   }
 
+  // Notifications: WebView2 keeps a stored "denied" answer that the page cannot undo, so WhatsApp showed
+  // "Allow notifications". Replace the Notification API with one that asks the app to show a toast.
+  const shown = (t, o) => {
+    if (cur.notify === false) return;
+    const hideName = cur.contactNames, hideText = cur.messagePreview || cur.inChatMessages;
+    const title = hideName ? "WhatsApp" : String((t == null ? "" : t)).slice(0, 100);
+    const body = hideText ? "New message" : String((o && o.body) || "").slice(0, 300);
+    try { window.ipc.postMessage("notify:" + title + "\u0001" + body); } catch (_) {}
+  };
+  try {
+    const Shim = function (title, opts) {
+      this.title = title; this.body = (opts && opts.body) || ""; this.onclick = null; this.onclose = null;
+      shown(title, opts);
+    };
+    Shim.prototype.close = function () {};
+    Shim.prototype.addEventListener = function () {};
+    Shim.prototype.removeEventListener = function () {};
+    Object.defineProperty(Shim, "permission", { get: () => "granted" });
+    Shim.requestPermission = cb => { if (typeof cb === "function") cb("granted"); return Promise.resolve("granted"); };
+    Shim.maxActions = 0;
+    window.Notification = Shim;
+    const perms = navigator.permissions;
+    if (perms && perms.query) {
+      const q = perms.query.bind(perms);
+      perms.query = d => (d && d.name === "notifications"
+        ? Promise.resolve({ state: "granted", onchange: null, addEventListener() {}, removeEventListener() {} })
+        : q(d));
+    }
+    if (window.ServiceWorkerRegistration) {
+      ServiceWorkerRegistration.prototype.showNotification = function (t, o) { shown(t, o); return Promise.resolve(); };
+    }
+  } catch (_) {}
+
   window.__war = { set(next) { cur = next || {}; apply(); } };
 
   installCss();
