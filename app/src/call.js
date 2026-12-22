@@ -3,6 +3,33 @@
 // - optionally hides your own camera preview (heuristic, see README)
 (() => {
   "use strict";
+  // Remember our own camera tracks (getUserMedia / peer-connection senders) so the self preview can be told apart reliably.
+  const localTracks = new Set();
+  try {
+    const md = navigator.mediaDevices;
+    const gum = md && md.getUserMedia && md.getUserMedia.bind(md);
+    if (gum) {
+      md.getUserMedia = async (...a) => {
+        const st = await gum(...a);
+        try { st.getVideoTracks().forEach(t => localTracks.add(t.id)); } catch (_) {}
+        return st;
+      };
+    }
+    const RPC = window.RTCPeerConnection;
+    if (RPC && RPC.prototype.addTrack) {
+      const add = RPC.prototype.addTrack;
+      RPC.prototype.addTrack = function (t, ...r) {
+        try { if (t && t.kind === "video") localTracks.add(t.id); } catch (_) {}
+        return add.call(this, t, ...r);
+      };
+    }
+  } catch (_) {}
+
+  // Tell the app when the page closes itself so the empty window does not linger.
+  const post = m => { try { window.ipc.postMessage(m); } catch (_) {} };
+  window.close = () => post("close");
+  addEventListener("pagehide", () => post("close"));
+
   const hideSelfOn = () => !!(window.__WAR_CALL && window.__WAR_CALL.hideSelf);
 
   function isMirrored(v) {
@@ -26,6 +53,26 @@
     return el;
   }
 
+  function hasLocal(v) {
+    try {
+      const st = v.srcObject;
+      return !!st && st.getVideoTracks && st.getVideoTracks().some(t => localTracks.has(t.id));
+    } catch (_) { return false; }
+  }
+
+  // Largest ancestor that is clearly a small preview card (not the whole call area) and holds only this video.
+  function cardOf(v) {
+    const vw = innerWidth * innerHeight;
+    let el = v;
+    while (el.parentElement && el.parentElement !== document.body) {
+      const p = el.parentElement;
+      const r = p.getBoundingClientRect();
+      if (r.width * r.height > vw * 0.4 || p.querySelectorAll("video").length > 1) break;
+      el = p;
+    }
+    return el;
+  }
+
   function hideSelf() {
     const on = hideSelfOn();
     const vids = [...document.querySelectorAll("video")];
@@ -33,8 +80,8 @@
     const max = Math.max(0, ...areas);
     vids.forEach((v, i) => {
       const small = vids.length > 1 && areas[i] < max * 0.5;
-      const isSelf = isMirrored(v) || (small && v.muted);
-      const tile = tileOf(v);
+      const isSelf = hasLocal(v) || isMirrored(v) || (small && v.muted);
+      const tile = cardOf(v);
       if (isSelf && on) {
         tile.setAttribute("data-war-self", "1");
         tile.style.visibility = "hidden";

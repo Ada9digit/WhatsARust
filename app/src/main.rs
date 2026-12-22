@@ -410,6 +410,11 @@ mod call {
     /// Open a call (or other in-app popup) in our own borderless window instead of the browser-style popup.
     pub fn open(features: NewWindowFeatures, settings_json: String) -> NewWindowResponse {
         prune();
+        // Only one call window at a time: close a stale one before opening the next.
+        let stale = CALL_HWND.swap(0, Relaxed);
+        if stale != 0 {
+            unsafe { PostMessageW(stale as HWND, WM_CLOSE, 0, 0) };
+        }
         let hwnd = unsafe { create_host(&features) };
         if hwnd == 0 {
             return NewWindowResponse::Deny;
@@ -418,7 +423,13 @@ mod call {
             "window.__WAR_CALL = {settings_json};\n{}",
             include_str!("call.js")
         );
+        // A call page that closes itself leaves our host window empty: close it too.
         let built = WebViewBuilder::new()
+            .with_ipc_handler(move |req| {
+                if req.body() == "close" {
+                    unsafe { PostMessageW(hwnd as HWND, WM_CLOSE, 0, 0) };
+                }
+            })
             .with_environment(features.opener.environment.clone())
             .with_initialization_script(init)
             .with_new_window_req_handler(|url, _| {
