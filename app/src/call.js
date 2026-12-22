@@ -95,7 +95,6 @@
   // Tell the app when the page closes itself so the empty window does not linger.
   const post = m => { try { window.ipc.postMessage(m); } catch (_) {} };
   window.close = () => post("close");
-  addEventListener("pagehide", () => post("close"));
 
   const hideSelfOn = () => !!(window.__WAR_CALL && window.__WAR_CALL.hideSelf);
 
