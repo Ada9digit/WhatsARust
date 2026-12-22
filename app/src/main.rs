@@ -47,6 +47,8 @@ struct Settings {
     hide_self: bool,
     /// Blur the area around you in your own camera picture.
     blur_bg: bool,
+    /// Let WhatsApp Web show desktop notifications.
+    notify: bool,
     names: bool,
     photos: bool,
     media: bool,
@@ -61,6 +63,7 @@ impl Default for Settings {
             dock: false,
             hide_self: false,
             blur_bg: false,
+            notify: true,
             names: false,
             photos: false,
             media: false,
@@ -83,6 +86,7 @@ impl Settings {
                 "dock" => out.dock = on,
                 "hideself" => out.hide_self = on,
                 "blurbg" => out.blur_bg = on,
+                "notify" => out.notify = on,
                 "names" => out.names = on,
                 "photos" => out.photos = on,
                 "media" => out.media = on,
@@ -97,11 +101,12 @@ impl Settings {
     fn serialize(&self) -> String {
         let b = |v: bool| if v { 1 } else { 0 };
         format!(
-            "calltop={}\ndock={}\nhideself={}\nblurbg={}\nnames={}\nphotos={}\nmedia={}\npreviews={}\ntext={}\n",
+            "calltop={}\ndock={}\nhideself={}\nblurbg={}\nnotify={}\nnames={}\nphotos={}\nmedia={}\npreviews={}\ntext={}\n",
             b(self.call_top),
             b(self.dock),
             b(self.hide_self),
             b(self.blur_bg),
+            b(self.notify),
             b(self.names),
             b(self.photos),
             b(self.media),
@@ -125,6 +130,38 @@ impl Settings {
             self.hide_self, self.blur_bg
         )
     }
+}
+
+/// `dir/name`, or `dir/name (2).ext` etc. when that already exists.
+fn unique_path(
+    dir: &std::path::Path,
+    name: &str,
+    exists: impl Fn(&std::path::Path) -> bool,
+) -> std::path::PathBuf {
+    // Keep only the file name: never trust a path coming from the page.
+    let name = name
+        .rsplit(['/', '\\'])
+        .next()
+        .filter(|n| !n.is_empty() && *n != "." && *n != "..")
+        .unwrap_or("download");
+    let first = dir.join(name);
+    if !exists(&first) {
+        return first;
+    }
+    let p = std::path::Path::new(name);
+    let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or(name);
+    let ext = p.extension().and_then(|s| s.to_str());
+    for n in 2..10_000 {
+        let cand = match ext {
+            Some(e) => format!("{stem} ({n}).{e}"),
+            None => format!("{stem} ({n})"),
+        };
+        let path = dir.join(cand);
+        if !exists(&path) {
+            return path;
+        }
+    }
+    first
 }
 
 /// Where a docked window rests: the x of its left edge, given the monitor work area.
@@ -546,10 +583,40 @@ mod win {
     enum UserEvent {
         Menu(MenuId),
         Call(u32),
+        Saved(String),
     }
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    static NOTIFY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+    fn pick_folder(owner: isize) -> Option<std::path::PathBuf> {
+        use windows_sys::Win32::System::Com::CoTaskMemFree;
+        use windows_sys::Win32::UI::Shell::{
+            SHBrowseForFolderW, SHGetPathFromIDListW, BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS,
+            BROWSEINFOW,
+        };
+        unsafe {
+            let title = wide("Where should WhatsAppRS save downloads?");
+            let mut bi: BROWSEINFOW = std::mem::zeroed();
+            bi.hwndOwner = owner as _;
+            bi.lpszTitle = title.as_ptr();
+            bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+            let pidl = SHBrowseForFolderW(&bi);
+            if pidl.is_null() {
+                return None;
+            }
+            let mut buf = [0u16; 1024];
+            let ok = SHGetPathFromIDListW(pidl, buf.as_mut_ptr()) != 0;
+            CoTaskMemFree(pidl as _);
+            if !ok {
+                return None;
+            }
+            let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+            Some(std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n])))
+        }
     }
 
     fn error_box(text: &str) {
@@ -572,6 +639,21 @@ mod win {
             .and_then(|p| std::fs::read_to_string(p).ok())
             .map(|s| Settings::parse(&s))
             .unwrap_or_default();
+
+        NOTIFY.store(settings.notify, std::sync::atomic::Ordering::Relaxed);
+        // Download folder: remembered in a small file next to the settings.
+        let dir_file = base.as_ref().map(|b| b.join("download-folder.txt"));
+        let default_dir = std::env::var_os("USERPROFILE")
+            .map(|u| std::path::PathBuf::from(u).join("Downloads"))
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
+        let down_dir = std::sync::Arc::new(Mutex::new(
+            dir_file
+                .as_ref()
+                .and_then(|p| std::fs::read_to_string(p).ok())
+                .map(|s| std::path::PathBuf::from(s.trim()))
+                .filter(|p| p.is_dir())
+                .unwrap_or(default_dir),
+        ));
 
         let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
         let call_proxy = Mutex::new(event_loop.create_proxy());
@@ -599,6 +681,9 @@ mod win {
         let menu = Menu::new();
         let window_menu = Submenu::new("&Window", true);
         let reload = MenuItem::new("&Reload", true, None);
+        let notify = CheckMenuItem::new("&Notifications", true, settings.notify, None);
+        let pick_dir = MenuItem::new("Download &folder...", true, None);
+        let open_dir = MenuItem::new("&Open download folder", true, None);
         let calls_menu = Submenu::new("&Calls", true);
         let call_top =
             CheckMenuItem::new("Call window always on &top", true, settings.call_top, None);
@@ -613,6 +698,9 @@ mod win {
         let previews = CheckMenuItem::new("Chat p&reviews", true, settings.previews, None);
         let text = CheckMenuItem::new("Message &text", true, settings.text, None);
         let _ = window_menu.append(&reload);
+        let _ = window_menu.append(&notify);
+        let _ = window_menu.append(&pick_dir);
+        let _ = window_menu.append(&open_dir);
         let _ = calls_menu.append(&call_top);
         let _ = calls_menu.append(&dock);
         let _ = calls_menu.append(&hide_self);
@@ -644,6 +732,8 @@ mod win {
         }
         let live_settings = std::sync::Arc::new(Mutex::new(settings));
         let for_popup = live_settings.clone();
+        let dl_dir = down_dir.clone();
+        let done_proxy = Mutex::new(event_loop.create_proxy());
         let call_ctx = call::Ctx {
             settings: live_settings.clone(),
             send: std::sync::Arc::new(move |c| {
@@ -654,6 +744,32 @@ mod win {
         };
         let built = builder
             .with_url(HOME)
+            .with_permission_handler(|kind| match kind {
+                wry::PermissionKind::Notifications => {
+                    if NOTIFY.load(std::sync::atomic::Ordering::Relaxed) {
+                        wry::PermissionResponse::Allow
+                    } else {
+                        wry::PermissionResponse::Deny
+                    }
+                }
+                _ => wry::PermissionResponse::Default,
+            })
+            .with_download_started_handler(move |_url, path| {
+                let name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("download")
+                    .to_string();
+                let dir = dl_dir.lock().map(|d| d.clone()).unwrap_or_default();
+                let _ = std::fs::create_dir_all(&dir);
+                *path = unique_path(&dir, &name, |p| p.exists());
+                true
+            })
+            .with_download_completed_handler(move |_url, saved, ok| {
+                if let (true, Some(p), Ok(tx)) = (ok, saved, done_proxy.lock()) {
+                    let _ = tx.send_event(UserEvent::Saved(p.display().to_string()));
+                }
+            })
             .with_initialization_script(init_script)
             .with_navigation_handler(|url| {
                 if stays_in_app(&url) {
@@ -705,6 +821,9 @@ mod win {
                     };
                     let _ = webview.set_memory_usage_level(level);
                 }
+                Event::UserEvent(UserEvent::Saved(p)) => {
+                    window.set_title(&format!("WhatsAppRS - saved: {p}"));
+                }
                 Event::UserEvent(ue) => {
                     let id = match ue {
                         UserEvent::Menu(id) => id,
@@ -724,7 +843,24 @@ mod win {
                         return;
                     }
                     let mut chat_changed = false;
-                    if id == *call_top.id() {
+                    if id == *open_dir.id() {
+                        let dir = down_dir.lock().map(|d| d.clone()).unwrap_or_default();
+                        let _ = std::process::Command::new("explorer").arg(dir).spawn();
+                        return;
+                    } else if id == *pick_dir.id() {
+                        if let Some(d) = pick_folder(window.hwnd() as isize) {
+                            if let Some(f) = &dir_file {
+                                let _ = std::fs::write(f, d.display().to_string());
+                            }
+                            if let Ok(mut cur) = down_dir.lock() {
+                                *cur = d;
+                            }
+                        }
+                        return;
+                    } else if id == *notify.id() {
+                        settings.notify = notify.is_checked();
+                        NOTIFY.store(settings.notify, std::sync::atomic::Ordering::Relaxed);
+                    } else if id == *call_top.id() {
                         settings.call_top = call_top.is_checked();
                         call::CALL_TOP
                             .store(settings.call_top, std::sync::atomic::Ordering::Relaxed);
@@ -821,6 +957,7 @@ mod tests {
             dock: true,
             hide_self: true,
             blur_bg: true,
+            notify: false,
             names: true,
             photos: false,
             media: true,
@@ -836,6 +973,18 @@ mod tests {
         let j = s.to_json();
         assert!(j.contains("\"contactNames\":true") && j.contains("\"contactPhotos\":false"));
         assert_eq!(s.call_json(), "{\"hideSelf\":true,\"blurBg\":true}");
+    }
+
+    #[test]
+    fn download_names() {
+        use std::path::{Path, PathBuf};
+        let d = Path::new("dl");
+        assert_eq!(unique_path(d, "a.pdf", |_| false), PathBuf::from("dl/a.pdf"));
+        let taken = |p: &Path| p == Path::new("dl/a.pdf") || p == Path::new("dl/a (2).pdf");
+        assert_eq!(unique_path(d, "a.pdf", taken), PathBuf::from("dl/a (3).pdf"));
+        assert_eq!(unique_path(d, "../../evil.exe", |_| false), PathBuf::from("dl/evil.exe"));
+        assert_eq!(unique_path(d, "..", |_| false), PathBuf::from("dl/download"));
+        assert_eq!(unique_path(d, "noext", |p| p == Path::new("dl/noext")), PathBuf::from("dl/noext (2)"));
     }
 
     #[test]

@@ -24,6 +24,8 @@
 | **Hide my video preview** | **Calls > Hide my video preview** hides your own small camera picture in the call window. This is a best-effort guess at which video is yours (see below). |
 | **Blur background** | **Calls > Blur background** blurs your own camera picture except a soft oval in the middle. It is not real person detection: if you lean out of the oval, you get blurred too. Takes effect when the camera starts (toggle your camera off and on in the call). |
 | **Settings inside the call window** | The small gear in the call window's top-right corner opens the same call options (on top, slide, hide preview, blur). |
+| **Downloads** | Files go to your Downloads folder by default. **Window > Download folder...** picks another one, **Window > Open download folder** opens it, and the title bar shows the path of the last saved file. Existing names are never overwritten (`file (2).pdf`). |
+| **Notifications** | **Window > Notifications** (on by default) lets WhatsApp Web show desktop notifications. Windows may still need notifications allowed in its own settings. Turning it off blocks new requests; one already granted can be revoked in Windows notification settings. |
 | **Privacy blur** | Blurs contact names, contact photos, media, chat previews and message text, each on its own. Menu: **Privacy blur**. Hover over a blurred item to reveal it. |
 | **Remembers your choices** | Your menu settings are saved between runs. |
 | **Links open in your browser** | Anything that is not WhatsApp opens in your default browser, not inside the app. |
