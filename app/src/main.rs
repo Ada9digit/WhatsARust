@@ -2,7 +2,7 @@
 //!
 //! Shows WhatsApp Web in the system WebView2 control (no browser extension, no
 //! separate browser). A small script (`inject.js`) adds the privacy blur filters
-//! and an always-on-top switch; the switch reaches Rust through the webview IPC.
+//! (called from the native menu bar). Settings persist in %LOCALAPPDATA%\\WhatsAppRS\\settings.txt.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -35,29 +35,80 @@ fn stays_in_app(url: &str) -> bool {
     }
 }
 
-/// `Some("pin:1")` style IPC message to a pin state.
-fn parse_pin(msg: &str) -> Option<bool> {
-    match msg {
-        "pin:1" => Some(true),
-        "pin:0" => Some(false),
-        _ => None,
+/// User settings, persisted as `key=0/1` lines.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+struct Settings {
+    pin: bool,
+    names: bool,
+    photos: bool,
+    media: bool,
+    previews: bool,
+    text: bool,
+}
+
+impl Settings {
+    fn parse(s: &str) -> Self {
+        let mut out = Self::default();
+        for line in s.lines() {
+            let Some((k, v)) = line.split_once('=') else {
+                continue;
+            };
+            let on = v.trim() == "1";
+            match k.trim() {
+                "pin" => out.pin = on,
+                "names" => out.names = on,
+                "photos" => out.photos = on,
+                "media" => out.media = on,
+                "previews" => out.previews = on,
+                "text" => out.text = on,
+                _ => {}
+            }
+        }
+        out
+    }
+
+    fn serialize(&self) -> String {
+        let b = |v: bool| if v { 1 } else { 0 };
+        format!(
+            "pin={}\nnames={}\nphotos={}\nmedia={}\npreviews={}\ntext={}\n",
+            b(self.pin),
+            b(self.names),
+            b(self.photos),
+            b(self.media),
+            b(self.previews),
+            b(self.text)
+        )
+    }
+
+    /// JSON understood by `inject.js` (`window.__war.set`).
+    fn to_json(&self) -> String {
+        format!(
+            "{{\"contactNames\":{},\"contactPhotos\":{},\"media\":{},\"messagePreview\":{},\"inChatMessages\":{}}}",
+            self.names, self.photos, self.media, self.previews, self.text
+        )
     }
 }
 
 #[cfg(windows)]
 mod win {
     use super::*;
+    use muda::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, Submenu};
     use std::process::Command;
+    use std::sync::Mutex;
     use tao::dpi::LogicalSize;
     use tao::event::{Event, WindowEvent};
     use tao::event_loop::{ControlFlow, EventLoopBuilder};
+    use tao::platform::windows::WindowExtWindows;
     use tao::window::WindowBuilder;
     use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
-    use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
+    use wry::{
+        MemoryUsageLevel, NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows,
+        WebViewExtWindows,
+    };
 
     #[derive(Debug)]
     enum UserEvent {
-        Pin(bool),
+        Menu(MenuId),
     }
 
     fn wide(s: &str) -> Vec<u16> {
@@ -84,27 +135,65 @@ mod win {
     }
 
     pub fn run() {
+        let base = std::env::var_os("LOCALAPPDATA")
+            .map(|d| std::path::PathBuf::from(d).join("WhatsAppRS"));
+        let settings_path = base.as_ref().map(|b| b.join("settings.txt"));
+        let mut settings = settings_path
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .map(|s| Settings::parse(&s))
+            .unwrap_or_default();
+
         let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
-        let proxy = event_loop.create_proxy();
+        let proxy = Mutex::new(event_loop.create_proxy());
+        MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+            if let Ok(p) = proxy.lock() {
+                let _ = p.send_event(UserEvent::Menu(e.id));
+            }
+        }));
+
         let window = match WindowBuilder::new()
             .with_title("WhatsAppRS")
             .with_inner_size(LogicalSize::new(1100.0, 760.0))
+            .with_always_on_top(settings.pin)
             .build(&event_loop)
         {
             Ok(w) => w,
             Err(e) => return error_box(&format!("Could not create the window: {e}")),
         };
 
-        // Unpacked Chromium extensions placed in %LOCALAPPDATA%\WhatsAppRS\extensions\<name> are loaded.
-        // The profile folder name changed when extensions were enabled (WebView2 requires a separate profile).
-        let base = std::env::var_os("LOCALAPPDATA")
-            .map(|d| std::path::PathBuf::from(d).join("WhatsAppRS"));
+        // Native menu bar: no dependence on the WhatsApp page layout.
+        let menu = Menu::new();
+        let window_menu = Submenu::new("&Window", true);
+        let pin = CheckMenuItem::new("Always on &top", true, settings.pin, None);
+        let reload = MenuItem::new("&Reload", true, None);
+        let privacy_menu = Submenu::new("&Privacy blur", true);
+        let names = CheckMenuItem::new("Contact &names", true, settings.names, None);
+        let photos = CheckMenuItem::new("Contact &photos", true, settings.photos, None);
+        let media = CheckMenuItem::new("&Media", true, settings.media, None);
+        let previews = CheckMenuItem::new("Chat p&reviews", true, settings.previews, None);
+        let text = CheckMenuItem::new("Message &text", true, settings.text, None);
+        let _ = window_menu.append(&pin);
+        let _ = window_menu.append(&reload);
+        for item in [&names, &photos, &media, &previews, &text] {
+            let _ = privacy_menu.append(item);
+        }
+        let _ = menu.append(&window_menu);
+        let _ = menu.append(&privacy_menu);
+        let _ = unsafe { menu.init_for_hwnd(window.hwnd()) };
+
+        let data_dir = base.as_ref().map(|b| b.join("WebView2-ext"));
         let extensions = base.as_ref().map(|b| b.join("extensions"));
         if let Some(dir) = &extensions {
             let _ = std::fs::create_dir_all(dir);
         }
-        let mut context = WebContext::new(base.map(|b| b.join("WebView2-ext")));
+        let mut context = WebContext::new(data_dir);
 
+        let init_script = format!(
+            "window.__WAR_INIT = {};\n{}",
+            settings.to_json(),
+            include_str!("inject.js")
+        );
         let mut builder = WebViewBuilder::new_with_web_context(&mut context)
             .with_browser_extensions_enabled(true);
         if let Some(dir) = extensions {
@@ -112,12 +201,7 @@ mod win {
         }
         let built = builder
             .with_url(HOME)
-            .with_initialization_script(include_str!("inject.js"))
-            .with_ipc_handler(move |req| {
-                if let Some(on) = parse_pin(req.body()) {
-                    let _ = proxy.send_event(UserEvent::Pin(on));
-                }
-            })
+            .with_initialization_script(init_script)
             .with_navigation_handler(|url| {
                 if stays_in_app(&url) {
                     true
@@ -136,7 +220,7 @@ mod win {
             })
             .build(&window);
 
-        let _webview = match built {
+        let webview = match built {
             Ok(w) => w,
             Err(e) => {
                 return error_box(&format!(
@@ -152,7 +236,47 @@ mod win {
                     event: WindowEvent::CloseRequested,
                     ..
                 } => *control_flow = ControlFlow::Exit,
-                Event::UserEvent(UserEvent::Pin(on)) => window.set_always_on_top(on),
+                // Trim WebView2 memory while the window is minimized.
+                Event::WindowEvent {
+                    event: WindowEvent::Resized(_),
+                    ..
+                } => {
+                    let level = if window.is_minimized() {
+                        MemoryUsageLevel::Low
+                    } else {
+                        MemoryUsageLevel::Normal
+                    };
+                    let _ = webview.set_memory_usage_level(level);
+                }
+                Event::UserEvent(UserEvent::Menu(id)) => {
+                    if id == *reload.id() {
+                        let _ = webview.evaluate_script("location.reload()");
+                        return;
+                    }
+                    if id == *pin.id() {
+                        settings.pin = pin.is_checked();
+                        window.set_always_on_top(settings.pin);
+                    } else if id == *names.id() {
+                        settings.names = names.is_checked();
+                    } else if id == *photos.id() {
+                        settings.photos = photos.is_checked();
+                    } else if id == *media.id() {
+                        settings.media = media.is_checked();
+                    } else if id == *previews.id() {
+                        settings.previews = previews.is_checked();
+                    } else if id == *text.id() {
+                        settings.text = text.is_checked();
+                    } else {
+                        return;
+                    }
+                    let _ = webview.evaluate_script(&format!(
+                        "window.__war&&window.__war.set({})",
+                        settings.to_json()
+                    ));
+                    if let Some(p) = &settings_path {
+                        let _ = std::fs::write(p, settings.serialize());
+                    }
+                }
                 _ => {}
             }
         });
@@ -199,9 +323,18 @@ mod tests {
     }
 
     #[test]
-    fn pin_messages() {
-        assert_eq!(parse_pin("pin:1"), Some(true));
-        assert_eq!(parse_pin("pin:0"), Some(false));
-        assert_eq!(parse_pin("x"), None);
+    fn settings_roundtrip_and_json() {
+        let s = Settings {
+            pin: true,
+            names: true,
+            photos: false,
+            media: true,
+            previews: false,
+            text: true,
+        };
+        assert_eq!(Settings::parse(&s.serialize()), s);
+        assert_eq!(Settings::parse("garbage\nx=1\n"), Settings::default());
+        let j = s.to_json();
+        assert!(j.contains("\"contactNames\":true") && j.contains("\"contactPhotos\":false"));
     }
 }

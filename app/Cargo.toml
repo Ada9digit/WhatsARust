@@ -9,4 +9,5 @@ publish = false
 [target.'cfg(windows)'.dependencies]
 wry = "0.58"
 tao = "0.38"
+muda = "0.22"
 windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
