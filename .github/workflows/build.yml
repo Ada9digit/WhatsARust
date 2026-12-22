@@ -1,0 +1,63 @@
+name: Build Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "app/**"
+      - "assets/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".cargo/**"
+      - ".github/workflows/build.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "assets/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check injected JavaScript syntax
+        shell: pwsh
+        run: |
+          node --check app/src/cam.js
+          node --check app/src/call.js
+          node --check app/src/inject.js
+      - name: Test (Rust)
+        run: cargo test --workspace --release --locked
+      - name: Build WhatsAppRS.exe (Rust, static CRT)
+        shell: pwsh
+        run: |
+          cargo build --workspace --release --locked
+          New-Item -ItemType Directory -Force app/bin | Out-Null
+          Copy-Item target/release/whatsapprs-app.exe app/bin/WhatsAppRS.exe -Force
+      - name: Commit compiled executable
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f app/bin/WhatsAppRS.exe
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Build Windows executable [skip ci]"
+            git fetch origin +refs/heads/main:refs/remotes/origin/main
+            git rebase refs/remotes/origin/main
+            git push
+          }
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: WhatsAppRS-Windows-x64
+          path: app/bin/WhatsAppRS.exe
+          if-no-files-found: error
+          retention-days: 30

@@ -12,34 +12,15 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Build native executables (Rust, static CRT)
+      - uses: actions/checkout@v7
+      - name: Build WhatsAppRS.exe (Rust, static CRT)
         shell: pwsh
         run: |
           cargo build --workspace --release --locked
-          New-Item -ItemType Directory -Force native-host/bin, native-runner/bin | Out-Null
-          Copy-Item target/release/whatsappfloat-host.exe native-host/bin/WhatsAppFloat.Host.exe -Force
-          Copy-Item target/release/whatsapprs-runner.exe native-runner/bin/WhatsAppRS.Runner.exe -Force
-          New-Item -ItemType Directory -Force installer/bin | Out-Null
-          Copy-Item target/release/whatsapprs-installer.exe installer/bin/Install-WhatsAppRS.exe -Force
-
-      - name: Stage portable package
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist/WhatsAppRS/native-host/bin, dist/WhatsAppRS/native-runner/bin | Out-Null
-          Copy-Item extension dist/WhatsAppRS/ -Recurse
-          Copy-Item native-host/bin/WhatsAppFloat.Host.exe dist/WhatsAppRS/native-host/bin/
-          Copy-Item native-runner/bin/WhatsAppRS.Runner.exe dist/WhatsAppRS/native-runner/bin/
-          Copy-Item README.md dist/WhatsAppRS/
-          Compress-Archive -Path dist/WhatsAppRS -DestinationPath dist/WhatsAppRS-Portable-x64.zip
-          Copy-Item installer/bin/Install-WhatsAppRS.exe dist/
-
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/whatsapprs-app.exe dist/WhatsAppRS.exe -Force
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
-          files: |
-            dist/WhatsAppRS-Portable-x64.zip
-            dist/Install-WhatsAppRS.exe
+          files: dist/WhatsAppRS.exe
