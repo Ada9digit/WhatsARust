@@ -99,7 +99,7 @@ mod win {
     use tao::event::{Event, WindowEvent};
     use tao::event_loop::{ControlFlow, EventLoopBuilder};
     use tao::platform::windows::WindowExtWindows;
-    use tao::window::WindowBuilder;
+    use tao::window::{Icon, WindowBuilder};
     use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
     use wry::{
         MemoryUsageLevel, NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows,
@@ -152,8 +152,11 @@ mod win {
             }
         })));
 
+        let icon =
+            Icon::from_rgba(include_bytes!("../../assets/icon64.rgba").to_vec(), 64, 64).ok();
         let window = match WindowBuilder::new()
             .with_title("WhatsAppRS")
+            .with_window_icon(icon)
             .with_inner_size(LogicalSize::new(1100.0, 760.0))
             .with_always_on_top(settings.pin)
             .build(&event_loop)

@@ -10,7 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const RAW: &str = "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main";
+const RAW: &str = "https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main";
 const HOST_NAME: &str = "com.ada9digit.whatsappfloat";
 const HOST_EXE: &str = "WhatsAppFloat.Host.exe";
 const RUNNER_EXE: &str = "WhatsAppRS.Runner.exe";

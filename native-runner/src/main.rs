@@ -26,6 +26,7 @@ mod app {
     use super::*;
     use std::path::{Path, PathBuf};
     use std::ptr::{null, null_mut};
+    use windows_sys::core::PCWSTR;
     use windows_sys::Win32::Foundation::{
         GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, LRESULT, WPARAM,
     };
@@ -46,6 +47,18 @@ mod app {
     const ID_OPEN_APP: usize = 1001;
     const ID_OPEN_WA: usize = 1002;
     const ID_EXIT: usize = 1003;
+
+    /// The icon embedded in this exe (resource id 1), or the stock icon if missing.
+    fn app_icon() -> HICON {
+        unsafe {
+            let icon = LoadIconW(GetModuleHandleW(null()), 1usize as PCWSTR);
+            if (icon as usize) != 0 {
+                icon
+            } else {
+                LoadIconW(null_mut(), IDI_APPLICATION)
+            }
+        }
+    }
 
     fn w(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -155,7 +168,7 @@ mod app {
         let mut d = tray_data(hwnd);
         d.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         d.uCallbackMessage = TRAY_MSG;
-        d.hIcon = unsafe { LoadIconW(null_mut(), IDI_APPLICATION) };
+        d.hIcon = app_icon();
         for (i, c) in "WhatsAppRS".encode_utf16().enumerate() {
             d.szTip[i] = c;
         }
@@ -226,7 +239,7 @@ mod app {
             wc.hInstance = instance;
             wc.lpfnWndProc = Some(wnd_proc);
             wc.lpszClassName = class.as_ptr();
-            wc.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
+            wc.hIcon = app_icon();
             if RegisterClassExW(&wc) == 0 {
                 return 1;
             }

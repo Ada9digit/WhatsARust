@@ -1,61 +1,61 @@
+<p align="center"><img src="assets/icon-256.png" width="128" alt="WhatsAppRS logo"></p>
+
 # WhatsAppRS
 
-**Formerly WhatsARusT.** Keep WhatsApp Web always on top, and blur what's private. A small, free Windows companion written in Rust.**
+**WhatsApp Web in its own small Windows window, with always-on-top and privacy blur.**
 
-[![Build](https://github.com/Ada9digit/WhatsARust/actions/workflows/build-native-host.yml/badge.svg)](https://github.com/Ada9digit/WhatsARust/actions/workflows/build-native-host.yml)
+[![Build](https://github.com/Ada9digit/WhatsAppRS/actions/workflows/build-native-host.yml/badge.svg)](https://github.com/Ada9digit/WhatsAppRS/actions/workflows/build-native-host.yml)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
-![Rust](https://img.shields.io/badge/made%20with-Rust-orange)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
-## Why you will like it
+## What this is (honestly)
+
+- **An unofficial add-on for WhatsApp Web.** Not made by, affiliated with or endorsed by WhatsApp or Meta. "WhatsApp" is their trademark.
+- **A Rust program wrapped around a browser engine.** `WhatsAppRS.exe` is written in Rust, but it does **not** contain its own browser. It opens the real `web.whatsapp.com` inside Microsoft **Edge WebView2**, the Chromium-based component that comes with Windows 11 (and most Windows 10 PCs). So the app is Rust, the page rendering is Chromium, and the blur filters are a small piece of JavaScript and CSS. It is **not** "pure Rust" and not a WhatsApp client written from scratch.
+- **It does not read, send or store your messages.** You sign in to WhatsApp Web as usual (scan the QR code once). The app only changes how the page looks on your screen.
+- **No ban guarantee.** It loads the official web client and does not automate anything, which keeps the risk low, but nobody can promise an account will never be restricted. Do not use it with bots or bulk-messaging tools.
+
+## What it does
 
 | | |
 |---|---|
-| **Always on top** | One click in the toolbar keeps your WhatsApp window above every other window. Turn it off and everything goes back exactly as it was. |
-| **Five privacy blurs** | Blur contact names, photos, media, chat previews and message text, each on its own. Hover over a blurred item to peek. |
-| **Tiny and native** | The installer, tray app and helper are all native Rust programs (a few hundred KB each). No Electron, no bundled browser, no .NET. |
-| **Uses your browser** | Works with the Brave or Chrome you already have. Sign-in, chats and calls stay in the official WhatsApp Web. |
-| **Free, no admin needed** | Open source (MIT). Installs into your own user folder. |
+| **Always on top** | Keeps the WhatsApp window above your other windows. Menu: **Window > Always on top**. |
+| **Privacy blur** | Blurs contact names, contact photos, media, chat previews and message text, each on its own. Menu: **Privacy blur**. Hover over a blurred item to reveal it. |
+| **Remembers your choices** | Your menu settings are saved between runs. |
+| **Links open in your browser** | Anything that is not WhatsApp opens in your default browser, not inside the app. |
+| **Extensions (experimental)** | Unpacked Chromium extensions placed in `%LOCALAPPDATA%\WhatsAppRS\extensions\<name>` are loaded. Not tested with many extensions. |
 
-## Install or update
+## Install
 
 Open **Command Prompt** and run:
 
 ```cmd
-curl.exe -L -o Install-WhatsAppRS.exe "https://raw.githubusercontent.com/Ada9digit/WhatsARust/main/installer/bin/Install-WhatsAppRS.exe"
-Install-WhatsAppRS.exe
+curl.exe -L -o WhatsAppRS.exe "https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/app/bin/WhatsAppRS.exe"
+WhatsAppRS.exe
 ```
 
-Running it again later **updates**: the old version is closed and removed, the new one is installed.
+To update, run the same two lines again. To uninstall, delete `WhatsAppRS.exe` and the folder `%LOCALAPPDATA%\WhatsAppRS`.
 
-**One-time browser step** (your browser does not allow this to be automatic):
-
-1. On the extensions page the installer opens, turn on **Developer mode**.
-2. Choose **Load unpacked** and pick the `extension` folder shown by the installer.
-3. Start **WhatsAppRS** from the Start Menu. After an update, press **Reload** on the extension.
-
-## Use it
-
-- **Toolbar icon:** toggle **Always on Top** and the five privacy blurs.
-- **Tray icon:** double-click for the dashboard; right-click for *Open WhatsApp Web* or *Exit*.
-- **Blurred item:** hover to reveal it for a moment.
-
-## Uninstall
-
-With the installer file from above in the same folder:
-
-```cmd
-Install-WhatsAppRS.exe --uninstall
-```
+Needs Windows 10 or 11 (64-bit) and the WebView2 Runtime. If Windows says it is missing, install the "Evergreen" runtime from Microsoft.
 
 ## Good to know
 
-- Needs Windows 10 or 11 (x64), Brave or Chrome (Brave is preferred), and a WhatsApp account.
-- The extension must be loaded in your browser's **default profile**.
-- The blur filters hide content on screen only. They do not stop screenshots, screen recording or other extensions, and they may need an update when WhatsApp changes its page.
-- The extension only runs on `web.whatsapp.com`, and it does not read or send your chats anywhere.
-- Always on top finds windows by their title ("WhatsApp"), so call windows with other titles may not be pinned.
-- Install is confirmed working. Tray behavior and Always on Top are not yet confirmed on every Windows setup. Please open an issue if something does not work.
+- **Memory:** it is a full Chromium page, so it uses about as much memory as WhatsApp Web in any Chromium browser. On the author's PC it was around 1.3 GB with a large chat open, roughly on par with Brave with many tabs. It trims memory while minimized, but do not expect a big saving.
+- **Blur is visual only.** It does not stop screenshots, screen recording or screen sharing, and WhatsApp can change its page at any time, so a filter (photos are the most fragile) may stop matching until it is updated.
+- **Separate sign-in.** The app keeps its own profile in `%LOCALAPPDATA%\WhatsAppRS`, so you scan the QR code once, separately from your browser.
+- **Unsigned program.** Windows SmartScreen may warn about it. The file is built by GitHub Actions from this repository.
+- **Tested lightly.** Built and run on the author's Windows PC only. Calls, camera and microphone are untested. Please open an issue if something breaks.
+
+## Alternative: browser-extension edition
+
+If you would rather keep using Brave or Chrome (and share its memory with your other tabs), there is also a browser extension with a small tray app and Always-on-Top helper, all Rust except the extension itself (browsers require JavaScript for that part).
+
+```cmd
+curl.exe -L -o Install-WhatsAppRS.exe "https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/installer/bin/Install-WhatsAppRS.exe"
+Install-WhatsAppRS.exe
+```
+
+Then, once, in your browser: turn on **Developer mode** on the extensions page, choose **Load unpacked** and pick the extension folder the installer prints. Remove it again with `Install-WhatsAppRS.exe --uninstall`.
 
 ## License
 
