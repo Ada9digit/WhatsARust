@@ -21,9 +21,8 @@
 |---|---|
 | **Call window (picture-in-picture style)** | Voice and video calls open in their own small window without a title bar or address bar. It starts in the bottom-right corner, you drag it from its top edge, and it can stay **on top** of other windows (**Calls > Call window always on top**, on by default). |
 | **Slide to the side** | **Calls > Slide call window to the side**: when the mouse leaves the call window it slides to the nearest screen edge and leaves a thin strip showing. Move the mouse onto the strip to slide it back. |
-| **Hide my video preview** | **Calls > Hide my video preview** hides your own small camera picture in the call window. This is a best-effort guess at which video is yours (see below). |
 | **Blur background** | **Calls > Blur background** blurs your own camera picture except a soft oval in the middle. It is not real person detection: if you lean out of the oval, you get blurred too. Takes effect when the camera starts (toggle your camera off and on in the call). |
-| **Settings inside the call window** | The small gear in the call window's top-right corner opens the same call options (on top, slide, hide preview, blur). |
+| **Settings inside the call window** | The small gear in the call window's top-right corner opens the same call options (on top, slide, blur, save diagnostics). |
 | **Downloads** | Files go to your Downloads folder by default. **Window > Download folder...** picks another one, **Window > Open download folder** opens it, and the title bar shows the path of the last saved file. Existing names are never overwritten (`file (2).pdf`). |
 | **Notifications** | **Window > Notifications** (on by default) lets WhatsApp Web show desktop notifications. Windows may still need notifications allowed in its own settings. Turning it off blocks new requests; one already granted can be revoked in Windows notification settings. |
 | **Privacy blur** | Blurs contact names, contact photos, media, chat previews and message text, each on its own. Menu: **Privacy blur**. Hover over a blurred item to reveal it. |
@@ -46,8 +45,7 @@ Needs Windows 10 or 11 (64-bit) and the WebView2 Runtime. If Windows says it is 
 
 ## Good to know
 
-- **Calls are the least tested part.** The borderless call window, the slide-to-side behavior and the hide-my-preview option were written without being able to run Windows here. If a call window looks wrong or a call fails to start, please open an issue; the browser-extension edition below is unaffected.
-- **Hide my preview is a guess.** WhatsApp does not label which video is you, so the app hides the mirrored picture (or a smaller muted one). It can hide the wrong tile or miss yours if WhatsApp changes its call page.
+- **Calls are the least tested part.** The borderless call window, the slide-to-side behavior and the blur option were written without being able to run Windows here. If a call window looks wrong or a call fails to start, please open an issue; the browser-extension edition below is unaffected.
 - **Memory:** it is a full Chromium page, so it uses about as much memory as WhatsApp Web in any Chromium browser. On the author's PC it was around 1.3 GB with a large chat open, roughly on par with Brave with many tabs. It trims memory while minimized, but do not expect a big saving.
 - **Blur is visual only.** It does not stop screenshots, screen recording or screen sharing, and WhatsApp can change its page at any time, so a filter (photos are the most fragile) may stop matching until it is updated.
 - **Separate sign-in.** The app keeps its own profile in `%LOCALAPPDATA%\WhatsAppRS`, so you scan the QR code once, separately from your browser.

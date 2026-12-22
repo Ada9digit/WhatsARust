@@ -1,6 +1,7 @@
 // Injected into WhatsApp call windows (popups opened by WhatsApp Web).
 // - a thin drag strip replaces the missing title bar
-// - optionally hides your own camera preview (heuristic, see README)
+// - a gear button that opens the call settings menu (native, shown by the app)
+// - helper for the diagnostics dump
 (() => {
   "use strict";
   // Settings button: asks the app to show its native menu.
@@ -22,8 +23,6 @@
   const post = m => { try { window.ipc.postMessage(m); } catch (_) {} };
   window.close = () => post("close");
 
-  const hideSelfOn = () => !!(window.__WAR_CALL && window.__WAR_CALL.hideSelf);
-
   function isMirrored(v) {
     try {
       const t = getComputedStyle(v).transform;
@@ -31,57 +30,6 @@
       const m = t.match(/matrix\(([^)]+)\)/);
       return !!m && parseFloat(m[1].split(",")[0]) < 0;
     } catch (_) { return false; }
-  }
-
-  // Climb to the outermost wrapper that is about the same size as the video (the preview "card").
-  function tileOf(v) {
-    let el = v;
-    const r = v.getBoundingClientRect();
-    while (el.parentElement && el.parentElement !== document.body && el.parentElement !== document.documentElement) {
-      const p = el.parentElement.getBoundingClientRect();
-      if (p.width > r.width * 1.15 + 8 || p.height > r.height * 1.15 + 8) break;
-      el = el.parentElement;
-    }
-    return el;
-  }
-
-  function hasLocal(v) {
-    try {
-      const st = v.srcObject;
-      return !!st && st.getVideoTracks && st.getVideoTracks().some(t => (window.__war_local || new Set()).has(t.id));
-    } catch (_) { return false; }
-  }
-
-  // Largest ancestor that is clearly a small preview card (not the whole call area) and holds only this video.
-  function cardOf(v) {
-    const vw = innerWidth * innerHeight;
-    let el = v;
-    while (el.parentElement && el.parentElement !== document.body) {
-      const p = el.parentElement;
-      const r = p.getBoundingClientRect();
-      if (r.width * r.height > vw * 0.4 || p.querySelectorAll("video").length > 1) break;
-      el = p;
-    }
-    return el;
-  }
-
-  function hideSelf() {
-    const on = hideSelfOn();
-    const vids = [...document.querySelectorAll("video")];
-    const areas = vids.map(v => { const r = v.getBoundingClientRect(); return r.width * r.height; });
-    const max = Math.max(0, ...areas);
-    vids.forEach((v, i) => {
-      const small = vids.length > 1 && areas[i] > 0 && areas[i] < max * 0.5;
-      const isSelf = hasLocal(v) || isMirrored(v) || (small && (v.muted || vids.length === 2));
-      const tile = cardOf(v);
-      if (isSelf && on) {
-        tile.setAttribute("data-war-self", "1");
-        tile.style.visibility = "hidden";
-      } else if (tile.getAttribute("data-war-self")) {
-        tile.removeAttribute("data-war-self");
-        tile.style.visibility = "";
-      }
-    });
   }
 
   function ensure() {
@@ -94,7 +42,6 @@
       root.append(d);
     }
     gear();
-    hideSelf();
   }
 
   const desc = el => el ? el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") +
@@ -110,12 +57,12 @@
       const chain = [];
       for (let e = v, n = 0; e && n < 6; e = e.parentElement, n++) chain.push(desc(e));
       out.push("#" + i + " " + v.tagName + " " + Math.round(r.left) + "," + Math.round(r.top) + " " + Math.round(r.width) + "x" + Math.round(r.height) +
-        " muted=" + v.muted + " mirrored=" + isMirrored(v) + " tracks=[" + tracks + "] self-hidden=" + !!(v.closest && v.closest("[data-war-self]")));
+        " muted=" + v.muted + " mirrored=" + isMirrored(v) + " tracks=[" + tracks + "]");
       out.push("   chain: " + chain.join(" < "));
     });
     try { window.ipc.postMessage("diag:" + out.join("\n")); } catch (_) {}
   };
-  window.__war_call_set = o => { window.__WAR_CALL = o || {}; hideSelf(); };
+  window.__war_call_set = o => { window.__WAR_CALL = o || {}; };
   setInterval(ensure, 600);
   document.addEventListener("DOMContentLoaded", ensure);
   ensure();

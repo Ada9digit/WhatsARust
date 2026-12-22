@@ -43,8 +43,6 @@ struct Settings {
     call_top: bool,
     /// Slide the call window to the screen edge when the mouse leaves it.
     dock: bool,
-    /// Hide your own camera preview in the call window.
-    hide_self: bool,
     /// Blur the area around you in your own camera picture.
     blur_bg: bool,
     /// Let WhatsApp Web show desktop notifications.
@@ -61,7 +59,6 @@ impl Default for Settings {
         Self {
             call_top: true,
             dock: false,
-            hide_self: false,
             blur_bg: false,
             notify: true,
             names: false,
@@ -84,7 +81,6 @@ impl Settings {
             match k.trim() {
                 "calltop" => out.call_top = on,
                 "dock" => out.dock = on,
-                "hideself" => out.hide_self = on,
                 "blurbg" => out.blur_bg = on,
                 "notify" => out.notify = on,
                 "names" => out.names = on,
@@ -101,10 +97,9 @@ impl Settings {
     fn serialize(&self) -> String {
         let b = |v: bool| if v { 1 } else { 0 };
         format!(
-            "calltop={}\ndock={}\nhideself={}\nblurbg={}\nnotify={}\nnames={}\nphotos={}\nmedia={}\npreviews={}\ntext={}\n",
+            "calltop={}\ndock={}\nblurbg={}\nnotify={}\nnames={}\nphotos={}\nmedia={}\npreviews={}\ntext={}\n",
             b(self.call_top),
             b(self.dock),
-            b(self.hide_self),
             b(self.blur_bg),
             b(self.notify),
             b(self.names),
@@ -126,8 +121,8 @@ impl Settings {
     /// JSON understood by `call.js` (`window.__war_call_set`).
     fn call_json(&self) -> String {
         format!(
-            "{{\"hideSelf\":{},\"blurBg\":{}}}",
-            self.hide_self, self.blur_bg
+            "{{\"blurBg\":{}}}",
+            self.blur_bg
         )
     }
 }
@@ -227,7 +222,6 @@ mod call {
 
     pub static CALL_TOP: AtomicBool = AtomicBool::new(true);
     pub static DOCK: AtomicBool = AtomicBool::new(false);
-    static HIDE_SELF: AtomicBool = AtomicBool::new(false);
     static SCALE_PCT: AtomicU32 = AtomicU32::new(100);
     static CALL_HWND: AtomicIsize = AtomicIsize::new(0);
     static MENU_OPEN: AtomicBool = AtomicBool::new(false);
@@ -262,7 +256,6 @@ mod call {
     pub fn configure(s: &Settings, scale: f64) {
         CALL_TOP.store(s.call_top, Relaxed);
         DOCK.store(s.dock, Relaxed);
-        HIDE_SELF.store(s.hide_self, Relaxed);
         SCALE_PCT.store((scale * 100.0) as u32, Relaxed);
     }
 
@@ -325,8 +318,7 @@ mod call {
         });
     }
 
-    pub fn apply_hide_self(s: &Settings) {
-        HIDE_SELF.store(s.hide_self, Relaxed);
+    pub fn apply_call_settings(s: &Settings) {
         let js = format!(
             "window.__war_call_set&&window.__war_call_set({})",
             s.call_json()
@@ -376,12 +368,11 @@ mod call {
             Ok(s) => *s,
             Err(_) => return,
         };
-        let items: [(usize, &str, bool); 5] = [
+        let items: [(usize, &str, bool); 4] = [
             (1, "Always on top", s.call_top),
             (2, "Slide to the side", s.dock),
-            (3, "Hide my video preview", s.hide_self),
-            (4, "Blur background", s.blur_bg),
-            (5, "Save call diagnostics", false),
+            (3, "Blur background", s.blur_bg),
+            (4, "Save call diagnostics", false),
         ];
         let menu = CreatePopupMenu();
         if menu.is_null() {
@@ -735,8 +726,6 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
         let call_top =
             CheckMenuItem::new("Call window always on &top", true, settings.call_top, None);
         let dock = CheckMenuItem::new("&Slide call window to the side", true, settings.dock, None);
-        let hide_self =
-            CheckMenuItem::new("Hide &my video preview", true, settings.hide_self, None);
         let blur_bg = CheckMenuItem::new("&Blur background", true, settings.blur_bg, None);
         let privacy_menu = Submenu::new("&Privacy blur", true);
         let names = CheckMenuItem::new("Contact &names", true, settings.names, None);
@@ -750,7 +739,6 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
         let _ = window_menu.append(&open_dir);
         let _ = calls_menu.append(&call_top);
         let _ = calls_menu.append(&dock);
-        let _ = calls_menu.append(&hide_self);
         let _ = calls_menu.append(&blur_bg);
         for item in [&names, &photos, &media, &previews, &text] {
             let _ = privacy_menu.append(item);
@@ -881,7 +869,7 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
                     let id = match ue {
                         UserEvent::Menu(id) => id,
                         UserEvent::Saved(_) => return,
-                        UserEvent::Call(5) => {
+                        UserEvent::Call(4) => {
                             call::request_diag();
                             return;
                         }
@@ -889,7 +877,6 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
                             let it = match c {
                                 1 => &call_top,
                                 2 => &dock,
-                                3 => &hide_self,
                                 _ => &blur_bg,
                             };
                             it.set_checked(!it.is_checked());
@@ -928,12 +915,9 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
                         settings.dock = dock.is_checked();
                         call::DOCK.store(settings.dock, std::sync::atomic::Ordering::Relaxed);
                         call::apply_dock();
-                    } else if id == *hide_self.id() {
-                        settings.hide_self = hide_self.is_checked();
-                        call::apply_hide_self(&settings);
                     } else if id == *blur_bg.id() {
                         settings.blur_bg = blur_bg.is_checked();
-                        call::apply_hide_self(&settings);
+                        call::apply_call_settings(&settings);
                     } else if id == *names.id() {
                         settings.names = names.is_checked();
                         chat_changed = true;
@@ -1014,7 +998,6 @@ mod tests {
         let s = Settings {
             call_top: false,
             dock: true,
-            hide_self: true,
             blur_bg: true,
             notify: false,
             names: true,
@@ -1031,7 +1014,7 @@ mod tests {
         assert_eq!(Settings::parse("garbage\nx=1\n"), Settings::default());
         let j = s.to_json();
         assert!(j.contains("\"contactNames\":true") && j.contains("\"contactPhotos\":false"));
-        assert_eq!(s.call_json(), "{\"hideSelf\":true,\"blurBg\":true}");
+        assert_eq!(s.call_json(), "{\"blurBg\":true}");
     }
 
     #[test]
