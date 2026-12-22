@@ -12,6 +12,7 @@
     inChatMessages: "war-hide-inchat-messages"
   };
   let cur = window.__WAR_INIT || {};
+  window.__war_cfg = cur;
 
   const css = `
     html.war-hide-contact-names #pane-side [data-testid="cell-frame-title"],
@@ -98,7 +99,7 @@
     }
   } catch (_) {}
 
-  window.__war = { set(next) { cur = next || {}; apply(); } };
+  window.__war = { set(next) { cur = next || {}; window.__war_cfg = cur; apply(); } };
 
   installCss();
   apply();

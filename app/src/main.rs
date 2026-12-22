@@ -118,8 +118,8 @@ impl Settings {
     /// JSON understood by `inject.js` (`window.__war.set`).
     fn to_json(&self) -> String {
         format!(
-            "{{\"contactNames\":{},\"contactPhotos\":{},\"media\":{},\"messagePreview\":{},\"inChatMessages\":{},\"notify\":{}}}",
-            self.names, self.photos, self.media, self.previews, self.text, self.notify
+            "{{\"contactNames\":{},\"contactPhotos\":{},\"media\":{},\"messagePreview\":{},\"inChatMessages\":{},\"notify\":{},\"blurBg\":{}}}",
+            self.names, self.photos, self.media, self.previews, self.text, self.notify, self.blur_bg
         )
     }
 
@@ -316,6 +316,15 @@ mod call {
         }
     }
 
+    /// Ask every call page to describe its videos; the page answers with a `diag:` message.
+    pub fn request_diag() {
+        POPUPS.with(|p| {
+            for (_, wv) in p.borrow().iter() {
+                let _ = wv.evaluate_script("window.__war_diag&&window.__war_diag()");
+            }
+        });
+    }
+
     pub fn apply_hide_self(s: &Settings) {
         HIDE_SELF.store(s.hide_self, Relaxed);
         let js = format!(
@@ -367,11 +376,12 @@ mod call {
             Ok(s) => *s,
             Err(_) => return,
         };
-        let items: [(usize, &str, bool); 4] = [
+        let items: [(usize, &str, bool); 5] = [
             (1, "Always on top", s.call_top),
             (2, "Slide to the side", s.dock),
             (3, "Hide my video preview", s.hide_self),
             (4, "Blur background", s.blur_bg),
+            (5, "Save call diagnostics", false),
         ];
         let menu = CreatePopupMenu();
         if menu.is_null() {
@@ -525,7 +535,8 @@ mod call {
             return NewWindowResponse::Deny;
         }
         let init = format!(
-            "window.__WAR_CALL = {settings_json};\n{}",
+            "window.__WAR_CALL = {settings_json};\n{}\n{}",
+            include_str!("cam.js"),
             include_str!("call.js")
         );
         // A call page that closes itself leaves our host window empty: close it too.
@@ -533,6 +544,16 @@ mod call {
             .with_ipc_handler(move |req| {
                 if req.body() == "close" {
                     unsafe { PostMessageW(hwnd as HWND, WM_CLOSE, 0, 0) };
+                } else if let Some(text) = req.body().strip_prefix("diag:") {
+                    if let Some(d) = std::env::var_os("LOCALAPPDATA") {
+                        let dir = std::path::PathBuf::from(d).join("WhatsAppRS");
+                        let _ = std::fs::create_dir_all(&dir);
+                        let f = dir.join("call-diagnostics.txt");
+                        let _ = std::fs::write(&f, text);
+                        let _ = std::process::Command::new("explorer")
+                            .arg(format!("/select,{}", f.display()))
+                            .spawn();
+                    }
                 } else if req.body() == "menu" {
                     unsafe { show_menu(hwnd as HWND, &ctx) };
                 }
@@ -747,8 +768,9 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
         let mut context = WebContext::new(data_dir);
 
         let init_script = format!(
-            "window.__WAR_INIT = {};\n{}",
+            "window.__WAR_INIT = {};\n{}\n{}",
             settings.to_json(),
+            include_str!("cam.js"),
             include_str!("inject.js")
         );
         let mut builder = WebViewBuilder::new_with_web_context(&mut context)
@@ -859,6 +881,10 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
                     let id = match ue {
                         UserEvent::Menu(id) => id,
                         UserEvent::Saved(_) => return,
+                        UserEvent::Call(5) => {
+                            call::request_diag();
+                            return;
+                        }
                         UserEvent::Call(c) => {
                             let it = match c {
                                 1 => &call_top,
