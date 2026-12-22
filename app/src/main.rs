@@ -2,7 +2,8 @@
 //!
 //! Shows WhatsApp Web in the system WebView2 control (no browser extension, no
 //! separate browser). A small script (`inject.js`) adds the privacy blur filters
-//! (called from the native menu bar). Settings persist in %LOCALAPPDATA%\\WhatsAppRS\\settings.txt.
+//! (called from the native menu bar). Calls open in a borderless, draggable window of our own
+//! (optionally always on top and sliding to the screen edge). Settings persist in %LOCALAPPDATA%\\WhatsAppRS\\settings.txt.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -36,14 +37,34 @@ fn stays_in_app(url: &str) -> bool {
 }
 
 /// User settings, persisted as `key=0/1` lines.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Settings {
-    pin: bool,
+    /// Keep the call window above other windows.
+    call_top: bool,
+    /// Slide the call window to the screen edge when the mouse leaves it.
+    dock: bool,
+    /// Hide your own camera preview in the call window.
+    hide_self: bool,
     names: bool,
     photos: bool,
     media: bool,
     previews: bool,
     text: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            call_top: true,
+            dock: false,
+            hide_self: false,
+            names: false,
+            photos: false,
+            media: false,
+            previews: false,
+            text: false,
+        }
+    }
 }
 
 impl Settings {
@@ -55,7 +76,9 @@ impl Settings {
             };
             let on = v.trim() == "1";
             match k.trim() {
-                "pin" => out.pin = on,
+                "calltop" => out.call_top = on,
+                "dock" => out.dock = on,
+                "hideself" => out.hide_self = on,
                 "names" => out.names = on,
                 "photos" => out.photos = on,
                 "media" => out.media = on,
@@ -70,8 +93,10 @@ impl Settings {
     fn serialize(&self) -> String {
         let b = |v: bool| if v { 1 } else { 0 };
         format!(
-            "pin={}\nnames={}\nphotos={}\nmedia={}\npreviews={}\ntext={}\n",
-            b(self.pin),
+            "calltop={}\ndock={}\nhideself={}\nnames={}\nphotos={}\nmedia={}\npreviews={}\ntext={}\n",
+            b(self.call_top),
+            b(self.dock),
+            b(self.hide_self),
             b(self.names),
             b(self.photos),
             b(self.media),
@@ -87,13 +112,351 @@ impl Settings {
             self.names, self.photos, self.media, self.previews, self.text
         )
     }
+
+    /// JSON understood by `call.js` (`window.__war_call_set`).
+    fn call_json(&self) -> String {
+        format!("{{\"hideSelf\":{}}}", self.hide_self)
+    }
+}
+
+/// Where a docked window rests: the x of its left edge, given the monitor work area.
+/// Returns `(shown_x, hidden_x, left_side)`.
+fn dock_positions(
+    win_left: i32,
+    win_w: i32,
+    work_left: i32,
+    work_right: i32,
+    sliver: i32,
+) -> (i32, i32, bool) {
+    let left_side = (win_left + win_w / 2) < (work_left + work_right) / 2;
+    if left_side {
+        (work_left, work_left - win_w + sliver, true)
+    } else {
+        (work_right - win_w, work_right - sliver, false)
+    }
+}
+
+/// One animation step of `cur` toward `target`: a third of the distance, at least 1 px.
+fn slide_step(cur: i32, target: i32) -> i32 {
+    let d = target - cur;
+    if d == 0 {
+        return cur;
+    }
+    let step = (d / 3).abs().max(1) * d.signum();
+    cur + step
+}
+
+#[cfg(windows)]
+mod call {
+    use super::*;
+    use std::cell::{Cell, RefCell};
+    use std::num::NonZeroIsize;
+    use std::ptr::{null, null_mut};
+    use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering::Relaxed};
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+    };
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    use wry::raw_window_handle::{
+        HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle,
+    };
+    use wry::{
+        NewWindowFeatures, NewWindowResponse, WebView, WebViewBuilder, WebViewBuilderExtWindows,
+        WebViewExtWindows,
+    };
+
+    const CLASS: &str = "WhatsAppRS.CallHost";
+    const TIMER_ID: usize = 1;
+    const SLIVER: i32 = 18;
+    const HIDE_AFTER_TICKS: u32 = 25;
+
+    pub static CALL_TOP: AtomicBool = AtomicBool::new(true);
+    pub static DOCK: AtomicBool = AtomicBool::new(false);
+    static HIDE_SELF: AtomicBool = AtomicBool::new(false);
+    static SCALE_PCT: AtomicU32 = AtomicU32::new(100);
+    static CALL_HWND: AtomicIsize = AtomicIsize::new(0);
+
+    thread_local! {
+        /// Call webviews must stay alive while their window exists.
+        static POPUPS: RefCell<Vec<(isize, WebView)>> = const { RefCell::new(Vec::new()) };
+        static LEAVE_TICKS: Cell<u32> = const { Cell::new(0) };
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    struct Host(isize);
+
+    impl HasWindowHandle for Host {
+        fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+            let h =
+                Win32WindowHandle::new(NonZeroIsize::new(self.0).ok_or(HandleError::Unavailable)?);
+            Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(h)) })
+        }
+    }
+
+    pub fn configure(s: &Settings, scale: f64) {
+        CALL_TOP.store(s.call_top, Relaxed);
+        DOCK.store(s.dock, Relaxed);
+        HIDE_SELF.store(s.hide_self, Relaxed);
+        SCALE_PCT.store((scale * 100.0) as u32, Relaxed);
+    }
+
+    /// Drop webviews whose window is gone.
+    fn prune() {
+        POPUPS.with(|p| {
+            p.borrow_mut()
+                .retain(|(h, _)| unsafe { IsWindow(*h as HWND) } != 0)
+        });
+        let cur = CALL_HWND.load(Relaxed);
+        if cur != 0 && unsafe { IsWindow(cur as HWND) } == 0 {
+            CALL_HWND.store(0, Relaxed);
+        }
+    }
+
+    pub fn apply_top() {
+        prune();
+        let h = CALL_HWND.load(Relaxed);
+        if h != 0 {
+            unsafe {
+                SetWindowPos(
+                    h as HWND,
+                    if CALL_TOP.load(Relaxed) {
+                        HWND_TOPMOST
+                    } else {
+                        HWND_NOTOPMOST
+                    },
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+                );
+            }
+        }
+    }
+
+    pub fn apply_dock() {
+        prune();
+        let h = CALL_HWND.load(Relaxed);
+        if h == 0 {
+            return;
+        }
+        unsafe {
+            if DOCK.load(Relaxed) {
+                SetTimer(h as HWND, TIMER_ID, 30, None);
+            } else {
+                KillTimer(h as HWND, TIMER_ID);
+                reveal(h as HWND);
+            }
+        }
+    }
+
+    pub fn apply_hide_self(s: &Settings) {
+        HIDE_SELF.store(s.hide_self, Relaxed);
+        let js = format!(
+            "window.__war_call_set&&window.__war_call_set({})",
+            s.call_json()
+        );
+        POPUPS.with(|p| {
+            for (_, wv) in p.borrow().iter() {
+                let _ = wv.evaluate_script(&js);
+            }
+        });
+    }
+
+    unsafe fn work_area(hwnd: HWND) -> RECT {
+        let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut mi: MONITORINFO = std::mem::zeroed();
+        mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        GetMonitorInfoW(mon, &mut mi);
+        mi.rcWork
+    }
+
+    unsafe fn move_x(hwnd: HWND, x: i32, y: i32) {
+        SetWindowPos(
+            hwnd,
+            null_mut(),
+            x,
+            y,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+    }
+
+    /// Put a docked window fully back on screen.
+    unsafe fn reveal(hwnd: HWND) {
+        let mut r: RECT = std::mem::zeroed();
+        GetWindowRect(hwnd, &mut r);
+        let wa = work_area(hwnd);
+        let w = r.right - r.left;
+        let x = r.left.clamp(wa.left, (wa.right - w).max(wa.left));
+        if x != r.left {
+            move_x(hwnd, x, r.top);
+        }
+    }
+
+    unsafe fn tick(hwnd: HWND) {
+        if !DOCK.load(Relaxed) {
+            return;
+        }
+        let mut r: RECT = std::mem::zeroed();
+        GetWindowRect(hwnd, &mut r);
+        let wa = work_area(hwnd);
+        let w = r.right - r.left;
+        let (shown_x, hidden_x, left_side) = dock_positions(r.left, w, wa.left, wa.right, SLIVER);
+        let mut pt = POINT { x: 0, y: 0 };
+        GetCursorPos(&mut pt);
+        let inside =
+            pt.x >= r.left - 2 && pt.x <= r.right + 2 && pt.y >= r.top - 2 && pt.y <= r.bottom + 2;
+        let hidden = if left_side {
+            r.left < wa.left
+        } else {
+            r.right > wa.right
+        };
+
+        let target = if inside {
+            LEAVE_TICKS.with(|c| c.set(0));
+            if hidden {
+                shown_x
+            } else {
+                r.left
+            }
+        } else if hidden {
+            hidden_x
+        } else {
+            let n = LEAVE_TICKS.with(|c| {
+                c.set(c.get() + 1);
+                c.get()
+            });
+            if n >= HIDE_AFTER_TICKS {
+                hidden_x
+            } else {
+                r.left
+            }
+        };
+        let x = slide_step(r.left, target);
+        if x != r.left {
+            move_x(hwnd, x, r.top);
+        }
+    }
+
+    unsafe extern "system" fn host_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+        match msg {
+            WM_TIMER if wp == TIMER_ID => {
+                tick(hwnd);
+                0
+            }
+            WM_DESTROY => {
+                KillTimer(hwnd, TIMER_ID);
+                0
+            }
+            _ => DefWindowProcW(hwnd, msg, wp, lp),
+        }
+    }
+
+    unsafe fn create_host(features: &NewWindowFeatures) -> isize {
+        let instance = GetModuleHandleW(null());
+        let class = wide(CLASS);
+        let mut wc: WNDCLASSEXW = std::mem::zeroed();
+        wc.cbSize = std::mem::size_of::<WNDCLASSEXW>() as u32;
+        wc.hInstance = instance;
+        wc.lpfnWndProc = Some(host_proc);
+        wc.lpszClassName = class.as_ptr();
+        wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
+        wc.hIcon = LoadIconW(instance, 1usize as *const u16);
+        RegisterClassExW(&wc); // fails harmlessly with "already exists" after the first call
+
+        let scale = SCALE_PCT.load(Relaxed) as f64 / 100.0;
+        let (lw, lh) = features
+            .size
+            .map(|s| (s.width, s.height))
+            .unwrap_or((420.0, 560.0));
+        let w = (lw.clamp(280.0, 1400.0) * scale) as i32;
+        let h = (lh.clamp(280.0, 1400.0) * scale) as i32;
+        let mut wa: RECT = std::mem::zeroed();
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut wa as *mut _ as *mut _, 0);
+        // Picture-in-picture style: bottom-right corner of the screen.
+        let x = (wa.right - w - 24).max(wa.left);
+        let y = (wa.bottom - h - 24).max(wa.top);
+
+        let ex = WS_EX_APPWINDOW
+            | if CALL_TOP.load(Relaxed) {
+                WS_EX_TOPMOST
+            } else {
+                0
+            };
+        let hwnd = CreateWindowExW(
+            ex,
+            class.as_ptr(),
+            wide("WhatsApp call").as_ptr(),
+            WS_POPUP | WS_THICKFRAME | WS_VISIBLE,
+            x,
+            y,
+            w,
+            h,
+            null_mut(),
+            null_mut(),
+            instance,
+            null(),
+        );
+        hwnd as isize
+    }
+
+    /// Open a call (or other in-app popup) in our own borderless window instead of the browser-style popup.
+    pub fn open(features: NewWindowFeatures, settings_json: String) -> NewWindowResponse {
+        prune();
+        let hwnd = unsafe { create_host(&features) };
+        if hwnd == 0 {
+            return NewWindowResponse::Deny;
+        }
+        let init = format!(
+            "window.__WAR_CALL = {settings_json};\n{}",
+            include_str!("call.js")
+        );
+        let built = WebViewBuilder::new()
+            .with_environment(features.opener.environment.clone())
+            .with_initialization_script(init)
+            .with_new_window_req_handler(|url, _| {
+                super::win_open_external(&url);
+                NewWindowResponse::Deny
+            })
+            .build(&Host(hwnd));
+        match built {
+            Ok(wv) => {
+                let inner = wv.webview();
+                POPUPS.with(|p| p.borrow_mut().push((hwnd, wv)));
+                CALL_HWND.store(hwnd, Relaxed);
+                if DOCK.load(Relaxed) {
+                    unsafe { SetTimer(hwnd as HWND, TIMER_ID, 30, None) };
+                }
+                NewWindowResponse::Create { webview: inner }
+            }
+            Err(_) => {
+                unsafe { DestroyWindow(hwnd as HWND) };
+                NewWindowResponse::Deny
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+fn win_open_external(url: &str) {
+    if http_host(url).is_some() {
+        let _ = std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", url])
+            .spawn();
+    }
 }
 
 #[cfg(windows)]
 mod win {
     use super::*;
     use muda::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, Submenu};
-    use std::process::Command;
     use std::sync::Mutex;
     use tao::dpi::LogicalSize;
     use tao::event::{Event, WindowEvent};
@@ -126,14 +489,6 @@ mod win {
         };
     }
 
-    fn open_external(url: &str) {
-        if http_host(url).is_some() {
-            let _ = Command::new("rundll32")
-                .args(["url.dll,FileProtocolHandler", url])
-                .spawn();
-        }
-    }
-
     pub fn run() {
         let base = std::env::var_os("LOCALAPPDATA")
             .map(|d| std::path::PathBuf::from(d).join("WhatsAppRS"));
@@ -158,30 +513,38 @@ mod win {
             .with_title("WhatsAppRS")
             .with_window_icon(icon)
             .with_inner_size(LogicalSize::new(1100.0, 760.0))
-            .with_always_on_top(settings.pin)
             .build(&event_loop)
         {
             Ok(w) => w,
             Err(e) => return error_box(&format!("Could not create the window: {e}")),
         };
+        call::configure(&settings, window.scale_factor());
 
         // Native menu bar: no dependence on the WhatsApp page layout.
         let menu = Menu::new();
         let window_menu = Submenu::new("&Window", true);
-        let pin = CheckMenuItem::new("Always on &top", true, settings.pin, None);
         let reload = MenuItem::new("&Reload", true, None);
+        let calls_menu = Submenu::new("&Calls", true);
+        let call_top =
+            CheckMenuItem::new("Call window always on &top", true, settings.call_top, None);
+        let dock = CheckMenuItem::new("&Slide call window to the side", true, settings.dock, None);
+        let hide_self =
+            CheckMenuItem::new("Hide &my video preview", true, settings.hide_self, None);
         let privacy_menu = Submenu::new("&Privacy blur", true);
         let names = CheckMenuItem::new("Contact &names", true, settings.names, None);
         let photos = CheckMenuItem::new("Contact &photos", true, settings.photos, None);
         let media = CheckMenuItem::new("&Media", true, settings.media, None);
         let previews = CheckMenuItem::new("Chat p&reviews", true, settings.previews, None);
         let text = CheckMenuItem::new("Message &text", true, settings.text, None);
-        let _ = window_menu.append(&pin);
         let _ = window_menu.append(&reload);
+        let _ = calls_menu.append(&call_top);
+        let _ = calls_menu.append(&dock);
+        let _ = calls_menu.append(&hide_self);
         for item in [&names, &photos, &media, &previews, &text] {
             let _ = privacy_menu.append(item);
         }
         let _ = menu.append(&window_menu);
+        let _ = menu.append(&calls_menu);
         let _ = menu.append(&privacy_menu);
         let _ = unsafe { menu.init_for_hwnd(window.hwnd()) };
 
@@ -202,6 +565,8 @@ mod win {
         if let Some(dir) = extensions {
             builder = builder.with_extensions_path(dir);
         }
+        let live_settings = std::sync::Arc::new(Mutex::new(settings));
+        let for_popup = live_settings.clone();
         let built = builder
             .with_url(HOME)
             .with_initialization_script(init_script)
@@ -209,15 +574,19 @@ mod win {
                 if stays_in_app(&url) {
                     true
                 } else {
-                    open_external(&url);
+                    win_open_external(&url);
                     false
                 }
             })
-            .with_new_window_req_handler(|url, _| {
+            .with_new_window_req_handler(move |url, features| {
                 if stays_in_app(&url) {
-                    NewWindowResponse::Allow
+                    let json = for_popup
+                        .lock()
+                        .map(|s| s.call_json())
+                        .unwrap_or_else(|_| "{}".into());
+                    call::open(features, json)
                 } else {
-                    open_external(&url);
+                    win_open_external(&url);
                     NewWindowResponse::Deny
                 }
             })
@@ -256,26 +625,46 @@ mod win {
                         let _ = webview.evaluate_script("location.reload()");
                         return;
                     }
-                    if id == *pin.id() {
-                        settings.pin = pin.is_checked();
-                        window.set_always_on_top(settings.pin);
+                    let mut chat_changed = false;
+                    if id == *call_top.id() {
+                        settings.call_top = call_top.is_checked();
+                        call::CALL_TOP
+                            .store(settings.call_top, std::sync::atomic::Ordering::Relaxed);
+                        call::apply_top();
+                    } else if id == *dock.id() {
+                        settings.dock = dock.is_checked();
+                        call::DOCK.store(settings.dock, std::sync::atomic::Ordering::Relaxed);
+                        call::apply_dock();
+                    } else if id == *hide_self.id() {
+                        settings.hide_self = hide_self.is_checked();
+                        call::apply_hide_self(&settings);
                     } else if id == *names.id() {
                         settings.names = names.is_checked();
+                        chat_changed = true;
                     } else if id == *photos.id() {
                         settings.photos = photos.is_checked();
+                        chat_changed = true;
                     } else if id == *media.id() {
                         settings.media = media.is_checked();
+                        chat_changed = true;
                     } else if id == *previews.id() {
                         settings.previews = previews.is_checked();
+                        chat_changed = true;
                     } else if id == *text.id() {
                         settings.text = text.is_checked();
+                        chat_changed = true;
                     } else {
                         return;
                     }
-                    let _ = webview.evaluate_script(&format!(
-                        "window.__war&&window.__war.set({})",
-                        settings.to_json()
-                    ));
+                    if let Ok(mut live) = live_settings.lock() {
+                        *live = settings;
+                    }
+                    if chat_changed {
+                        let _ = webview.evaluate_script(&format!(
+                            "window.__war&&window.__war.set({})",
+                            settings.to_json()
+                        ));
+                    }
                     if let Some(p) = &settings_path {
                         let _ = std::fs::write(p, settings.serialize());
                     }
@@ -285,7 +674,6 @@ mod win {
         });
     }
 }
-
 #[cfg(windows)]
 fn main() {
     win::run();
@@ -328,7 +716,9 @@ mod tests {
     #[test]
     fn settings_roundtrip_and_json() {
         let s = Settings {
-            pin: true,
+            call_top: false,
+            dock: true,
+            hide_self: true,
             names: true,
             photos: false,
             media: true,
@@ -336,8 +726,32 @@ mod tests {
             text: true,
         };
         assert_eq!(Settings::parse(&s.serialize()), s);
+        assert!(
+            Settings::default().call_top,
+            "call window is on top by default"
+        );
         assert_eq!(Settings::parse("garbage\nx=1\n"), Settings::default());
         let j = s.to_json();
         assert!(j.contains("\"contactNames\":true") && j.contains("\"contactPhotos\":false"));
+        assert_eq!(s.call_json(), "{\"hideSelf\":true}");
+    }
+
+    #[test]
+    fn dock_geometry() {
+        // 400 wide window near the left of a 0..1920 work area
+        assert_eq!(dock_positions(100, 400, 0, 1920, 18), (0, -382, true));
+        // near the right edge
+        assert_eq!(dock_positions(1400, 400, 0, 1920, 18), (1520, 1902, false));
+    }
+
+    #[test]
+    fn slide_steps_converge() {
+        let (mut x, target) = (0, 300);
+        for _ in 0..100 {
+            x = slide_step(x, target);
+        }
+        assert_eq!(x, target);
+        assert_eq!(slide_step(5, 5), 5);
+        assert_eq!(slide_step(0, -1), -1);
     }
 }
