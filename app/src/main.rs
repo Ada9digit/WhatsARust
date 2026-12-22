@@ -10,7 +10,9 @@ const HOME: &str = "https://web.whatsapp.com/";
 
 /// Host part of an `http(s)` URL, lower-cased. `None` for other schemes.
 fn http_host(url: &str) -> Option<String> {
-    let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
     let authority = rest.split(['/', '?', '#']).next()?;
     let authority = authority.rsplit('@').next()?;
     let host = authority.split(':').next()?;
@@ -51,7 +53,7 @@ mod win {
     use tao::event_loop::{ControlFlow, EventLoopBuilder};
     use tao::window::WindowBuilder;
     use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
-    use wry::{NewWindowResponse, WebContext, WebViewBuilder};
+    use wry::{NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
     #[derive(Debug)]
     enum UserEvent {
@@ -63,12 +65,21 @@ mod win {
     }
 
     fn error_box(text: &str) {
-        unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("WhatsAppRS").as_ptr(), MB_OK | MB_ICONERROR) };
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                wide(text).as_ptr(),
+                wide("WhatsAppRS").as_ptr(),
+                MB_OK | MB_ICONERROR,
+            )
+        };
     }
 
     fn open_external(url: &str) {
         if http_host(url).is_some() {
-            let _ = Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+            let _ = Command::new("rundll32")
+                .args(["url.dll,FileProtocolHandler", url])
+                .spawn();
         }
     }
 
@@ -84,10 +95,22 @@ mod win {
             Err(e) => return error_box(&format!("Could not create the window: {e}")),
         };
 
-        let data_dir = std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("WhatsAppRS").join("WebView2"));
-        let mut context = WebContext::new(data_dir);
+        // Unpacked Chromium extensions placed in %LOCALAPPDATA%\WhatsAppRS\extensions\<name> are loaded.
+        // The profile folder name changed when extensions were enabled (WebView2 requires a separate profile).
+        let base = std::env::var_os("LOCALAPPDATA")
+            .map(|d| std::path::PathBuf::from(d).join("WhatsAppRS"));
+        let extensions = base.as_ref().map(|b| b.join("extensions"));
+        if let Some(dir) = &extensions {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let mut context = WebContext::new(base.map(|b| b.join("WebView2-ext")));
 
-        let built = WebViewBuilder::new_with_web_context(&mut context)
+        let mut builder = WebViewBuilder::new_with_web_context(&mut context)
+            .with_browser_extensions_enabled(true);
+        if let Some(dir) = extensions {
+            builder = builder.with_extensions_path(dir);
+        }
+        let built = builder
             .with_url(HOME)
             .with_initialization_script(include_str!("inject.js"))
             .with_ipc_handler(move |req| {
@@ -125,7 +148,10 @@ mod win {
         event_loop.run(move |event, _, control_flow| {
             *control_flow = ControlFlow::Wait;
             match event {
-                Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => *control_flow = ControlFlow::Exit,
+                Event::WindowEvent {
+                    event: WindowEvent::CloseRequested,
+                    ..
+                } => *control_flow = ControlFlow::Exit,
                 Event::UserEvent(UserEvent::Pin(on)) => window.set_always_on_top(on),
                 _ => {}
             }
@@ -150,8 +176,14 @@ mod tests {
 
     #[test]
     fn hosts() {
-        assert_eq!(http_host("https://Web.WhatsApp.com/x?y=1").as_deref(), Some("web.whatsapp.com"));
-        assert_eq!(http_host("https://user@evil.com:8080/p").as_deref(), Some("evil.com"));
+        assert_eq!(
+            http_host("https://Web.WhatsApp.com/x?y=1").as_deref(),
+            Some("web.whatsapp.com")
+        );
+        assert_eq!(
+            http_host("https://user@evil.com:8080/p").as_deref(),
+            Some("evil.com")
+        );
         assert_eq!(http_host("file:///c:/x"), None);
     }
 
