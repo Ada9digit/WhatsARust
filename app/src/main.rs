@@ -146,11 +146,11 @@ mod win {
 
         let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
         let proxy = Mutex::new(event_loop.create_proxy());
-        MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
+        MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
             if let Ok(p) = proxy.lock() {
                 let _ = p.send_event(UserEvent::Menu(e.id));
             }
-        }));
+        })));
 
         let window = match WindowBuilder::new()
             .with_title("WhatsAppRS")
