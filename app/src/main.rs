@@ -45,6 +45,8 @@ struct Settings {
     dock: bool,
     /// Hide your own camera preview in the call window.
     hide_self: bool,
+    /// Blur the area around you in your own camera picture.
+    blur_bg: bool,
     names: bool,
     photos: bool,
     media: bool,
@@ -58,6 +60,7 @@ impl Default for Settings {
             call_top: true,
             dock: false,
             hide_self: false,
+            blur_bg: false,
             names: false,
             photos: false,
             media: false,
@@ -79,6 +82,7 @@ impl Settings {
                 "calltop" => out.call_top = on,
                 "dock" => out.dock = on,
                 "hideself" => out.hide_self = on,
+                "blurbg" => out.blur_bg = on,
                 "names" => out.names = on,
                 "photos" => out.photos = on,
                 "media" => out.media = on,
@@ -93,10 +97,11 @@ impl Settings {
     fn serialize(&self) -> String {
         let b = |v: bool| if v { 1 } else { 0 };
         format!(
-            "calltop={}\ndock={}\nhideself={}\nnames={}\nphotos={}\nmedia={}\npreviews={}\ntext={}\n",
+            "calltop={}\ndock={}\nhideself={}\nblurbg={}\nnames={}\nphotos={}\nmedia={}\npreviews={}\ntext={}\n",
             b(self.call_top),
             b(self.dock),
             b(self.hide_self),
+            b(self.blur_bg),
             b(self.names),
             b(self.photos),
             b(self.media),
@@ -115,7 +120,10 @@ impl Settings {
 
     /// JSON understood by `call.js` (`window.__war_call_set`).
     fn call_json(&self) -> String {
-        format!("{{\"hideSelf\":{}}}", self.hide_self)
+        format!(
+            "{{\"hideSelf\":{},\"blurBg\":{}}}",
+            self.hide_self, self.blur_bg
+        )
     }
 }
 
@@ -177,6 +185,14 @@ mod call {
     static HIDE_SELF: AtomicBool = AtomicBool::new(false);
     static SCALE_PCT: AtomicU32 = AtomicU32::new(100);
     static CALL_HWND: AtomicIsize = AtomicIsize::new(0);
+    static MENU_OPEN: AtomicBool = AtomicBool::new(false);
+
+    /// Shared state for the in-call settings menu.
+    #[derive(Clone)]
+    pub struct Ctx {
+        pub settings: std::sync::Arc<std::sync::Mutex<Settings>>,
+        pub send: std::sync::Arc<dyn Fn(u32) + Send + Sync>,
+    }
 
     thread_local! {
         /// Call webviews must stay alive while their window exists.
@@ -300,8 +316,52 @@ mod call {
         }
     }
 
+    /// Native settings menu shown from the gear button inside the call window.
+    unsafe fn show_menu(hwnd: HWND, ctx: &Ctx) {
+        let s = match ctx.settings.lock() {
+            Ok(s) => *s,
+            Err(_) => return,
+        };
+        let items: [(usize, &str, bool); 4] = [
+            (1, "Always on top", s.call_top),
+            (2, "Slide to the side", s.dock),
+            (3, "Hide my video preview", s.hide_self),
+            (4, "Blur background", s.blur_bg),
+        ];
+        let menu = CreatePopupMenu();
+        if menu.is_null() {
+            return;
+        }
+        for (id, text, on) in items {
+            AppendMenuW(
+                menu,
+                MF_STRING | if on { MF_CHECKED } else { 0 },
+                id,
+                wide(text).as_ptr(),
+            );
+        }
+        let mut pt = POINT { x: 0, y: 0 };
+        GetCursorPos(&mut pt);
+        MENU_OPEN.store(true, Relaxed);
+        SetForegroundWindow(hwnd);
+        let cmd = TrackPopupMenu(
+            menu,
+            TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTALIGN,
+            pt.x,
+            pt.y,
+            0,
+            hwnd,
+            null(),
+        );
+        MENU_OPEN.store(false, Relaxed);
+        DestroyMenu(menu);
+        if cmd > 0 {
+            (ctx.send)(cmd as u32);
+        }
+    }
+
     unsafe fn tick(hwnd: HWND) {
-        if !DOCK.load(Relaxed) {
+        if !DOCK.load(Relaxed) || MENU_OPEN.load(Relaxed) {
             return;
         }
         let mut r: RECT = std::mem::zeroed();
@@ -408,7 +468,7 @@ mod call {
     }
 
     /// Open a call (or other in-app popup) in our own borderless window instead of the browser-style popup.
-    pub fn open(features: NewWindowFeatures, settings_json: String) -> NewWindowResponse {
+    pub fn open(features: NewWindowFeatures, settings_json: String, ctx: Ctx) -> NewWindowResponse {
         prune();
         // Only one call window at a time: close a stale one before opening the next.
         let stale = CALL_HWND.swap(0, Relaxed);
@@ -428,6 +488,8 @@ mod call {
             .with_ipc_handler(move |req| {
                 if req.body() == "close" {
                     unsafe { PostMessageW(hwnd as HWND, WM_CLOSE, 0, 0) };
+                } else if req.body() == "menu" {
+                    unsafe { show_menu(hwnd as HWND, &ctx) };
                 }
             })
             .with_environment(features.opener.environment.clone())
@@ -483,6 +545,7 @@ mod win {
     #[derive(Debug)]
     enum UserEvent {
         Menu(MenuId),
+        Call(u32),
     }
 
     fn wide(s: &str) -> Vec<u16> {
@@ -511,6 +574,7 @@ mod win {
             .unwrap_or_default();
 
         let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+        let call_proxy = Mutex::new(event_loop.create_proxy());
         let proxy = Mutex::new(event_loop.create_proxy());
         MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
             if let Ok(p) = proxy.lock() {
@@ -541,6 +605,7 @@ mod win {
         let dock = CheckMenuItem::new("&Slide call window to the side", true, settings.dock, None);
         let hide_self =
             CheckMenuItem::new("Hide &my video preview", true, settings.hide_self, None);
+        let blur_bg = CheckMenuItem::new("&Blur background", true, settings.blur_bg, None);
         let privacy_menu = Submenu::new("&Privacy blur", true);
         let names = CheckMenuItem::new("Contact &names", true, settings.names, None);
         let photos = CheckMenuItem::new("Contact &photos", true, settings.photos, None);
@@ -551,6 +616,7 @@ mod win {
         let _ = calls_menu.append(&call_top);
         let _ = calls_menu.append(&dock);
         let _ = calls_menu.append(&hide_self);
+        let _ = calls_menu.append(&blur_bg);
         for item in [&names, &photos, &media, &previews, &text] {
             let _ = privacy_menu.append(item);
         }
@@ -578,6 +644,14 @@ mod win {
         }
         let live_settings = std::sync::Arc::new(Mutex::new(settings));
         let for_popup = live_settings.clone();
+        let call_ctx = call::Ctx {
+            settings: live_settings.clone(),
+            send: std::sync::Arc::new(move |c| {
+                if let Ok(p) = call_proxy.lock() {
+                    let _ = p.send_event(UserEvent::Call(c));
+                }
+            }),
+        };
         let built = builder
             .with_url(HOME)
             .with_initialization_script(init_script)
@@ -595,7 +669,7 @@ mod win {
                         .lock()
                         .map(|s| s.call_json())
                         .unwrap_or_else(|_| "{}".into());
-                    call::open(features, json)
+                    call::open(features, json, call_ctx.clone())
                 } else {
                     win_open_external(&url);
                     NewWindowResponse::Deny
@@ -631,7 +705,20 @@ mod win {
                     };
                     let _ = webview.set_memory_usage_level(level);
                 }
-                Event::UserEvent(UserEvent::Menu(id)) => {
+                Event::UserEvent(ue) => {
+                    let id = match ue {
+                        UserEvent::Menu(id) => id,
+                        UserEvent::Call(c) => {
+                            let it = match c {
+                                1 => &call_top,
+                                2 => &dock,
+                                3 => &hide_self,
+                                _ => &blur_bg,
+                            };
+                            it.set_checked(!it.is_checked());
+                            it.id().clone()
+                        }
+                    };
                     if id == *reload.id() {
                         let _ = webview.evaluate_script("location.reload()");
                         return;
@@ -648,6 +735,9 @@ mod win {
                         call::apply_dock();
                     } else if id == *hide_self.id() {
                         settings.hide_self = hide_self.is_checked();
+                        call::apply_hide_self(&settings);
+                    } else if id == *blur_bg.id() {
+                        settings.blur_bg = blur_bg.is_checked();
                         call::apply_hide_self(&settings);
                     } else if id == *names.id() {
                         settings.names = names.is_checked();
@@ -730,6 +820,7 @@ mod tests {
             call_top: false,
             dock: true,
             hide_self: true,
+            blur_bg: true,
             names: true,
             photos: false,
             media: true,
@@ -744,7 +835,7 @@ mod tests {
         assert_eq!(Settings::parse("garbage\nx=1\n"), Settings::default());
         let j = s.to_json();
         assert!(j.contains("\"contactNames\":true") && j.contains("\"contactPhotos\":false"));
-        assert_eq!(s.call_json(), "{\"hideSelf\":true}");
+        assert_eq!(s.call_json(), "{\"hideSelf\":true,\"blurBg\":true}");
     }
 
     #[test]

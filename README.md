@@ -22,6 +22,8 @@
 | **Call window (picture-in-picture style)** | Voice and video calls open in their own small window without a title bar or address bar. It starts in the bottom-right corner, you drag it from its top edge, and it can stay **on top** of other windows (**Calls > Call window always on top**, on by default). |
 | **Slide to the side** | **Calls > Slide call window to the side**: when the mouse leaves the call window it slides to the nearest screen edge and leaves a thin strip showing. Move the mouse onto the strip to slide it back. |
 | **Hide my video preview** | **Calls > Hide my video preview** hides your own small camera picture in the call window. This is a best-effort guess at which video is yours (see below). |
+| **Blur background** | **Calls > Blur background** blurs your own camera picture except a soft oval in the middle. It is not real person detection: if you lean out of the oval, you get blurred too. Takes effect when the camera starts (toggle your camera off and on in the call). |
+| **Settings inside the call window** | The small gear in the call window's top-right corner opens the same call options (on top, slide, hide preview, blur). |
 | **Privacy blur** | Blurs contact names, contact photos, media, chat previews and message text, each on its own. Menu: **Privacy blur**. Hover over a blurred item to reveal it. |
 | **Remembers your choices** | Your menu settings are saved between runs. |
 | **Links open in your browser** | Anything that is not WhatsApp opens in your default browser, not inside the app. |
