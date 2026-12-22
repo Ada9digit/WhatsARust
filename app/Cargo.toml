@@ -1,0 +1,12 @@
+[package]
+name = "whatsapprs-app"
+version = "0.1.0"
+edition = "2021"
+description = "WhatsAppRS standalone window: WhatsApp Web in WebView2 with privacy blur and always-on-top. No browser extension needed."
+license = "MIT"
+publish = false
+
+[target.'cfg(windows)'.dependencies]
+wry = "0.58"
+tao = "0.38"
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
