@@ -827,6 +827,7 @@ mod win {
                 Event::UserEvent(ue) => {
                     let id = match ue {
                         UserEvent::Menu(id) => id,
+                        UserEvent::Saved(_) => return,
                         UserEvent::Call(c) => {
                             let it = match c {
                                 1 => &call_top,
