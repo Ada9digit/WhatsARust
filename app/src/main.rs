@@ -36,6 +36,81 @@ fn stays_in_app(url: &str) -> bool {
     }
 }
 
+
+/// Version text shown in Help > About: crate version plus the commit CI built it from, when known.
+fn version_text() -> String {
+    match option_env!("GITHUB_SHA") {
+        Some(sha) if sha.len() >= 7 => format!("{} ({})", env!("CARGO_PKG_VERSION"), &sha[..7]),
+        _ => env!("CARGO_PKG_VERSION").to_string(),
+    }
+}
+
+const REPO_URL: &str = "https://github.com/Ada9digit/WhatsAppRS";
+
+// ---- accounts (profiles): each one has its own sign-in, kept in its own folder ----
+
+/// Profile name from `--profile NAME` on the command line (default profile is "default").
+fn profile_from_args(args: &[String]) -> String {
+    args.iter()
+        .position(|a| a == "--profile")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|n| clean_profile(n))
+        .unwrap_or_else(|| "default".to_string())
+}
+
+/// Letters, digits, space, `_` and `-`, at most 32 characters. Anything else is rejected so a name
+/// can never point outside the profiles folder.
+fn clean_profile(name: &str) -> Option<String> {
+    let n = name.trim();
+    let ok = !n.is_empty()
+        && n.chars().count() <= 32
+        && n.chars().all(|c| c.is_alphanumeric() || c == ' ' || c == '_' || c == '-');
+    ok.then(|| n.to_string())
+}
+
+/// Profiles listed in `profiles.txt` (one per line). "default" is always first.
+fn parse_profiles(text: &str) -> Vec<String> {
+    let mut v = vec!["default".to_string()];
+    for line in text.lines() {
+        if let Some(n) = clean_profile(line) {
+            if !v.iter().any(|x| x.eq_ignore_ascii_case(&n)) {
+                v.push(n);
+            }
+        }
+    }
+    v
+}
+
+/// "Account 2", "Account 3", ... the first name not used yet.
+fn next_profile_name(existing: &[String]) -> String {
+    (2..)
+        .map(|i| format!("Account {i}"))
+        .find(|n| !existing.iter().any(|x| x.eq_ignore_ascii_case(n)))
+        .unwrap()
+}
+
+/// Start another copy of this program for the given profile.
+fn spawn_profile(name: &str) {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::process::Command::new(exe).args(["--profile", name]).spawn();
+    }
+}
+
+/// Stable 16 bytes for a profile name (macOS keeps each profile's web data in its own store).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn profile_store_id(name: &str) -> [u8; 16] {
+    let mut out = [0u8; 16];
+    for (k, chunk) in out.chunks_mut(8).enumerate() {
+        let mut h: u64 = 0xcbf29ce484222325 ^ (k as u64 * 0x9E37_79B9_7F4A_7C15);
+        for b in name.to_lowercase().bytes() {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x100000001b3);
+        }
+        chunk.copy_from_slice(&h.to_le_bytes());
+    }
+    out
+}
+
 /// User settings, persisted as `key=0/1` lines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Settings {
@@ -595,7 +670,7 @@ mod win {
     use tao::event_loop::{ControlFlow, EventLoopBuilder};
     use tao::platform::windows::WindowExtWindows;
     use tao::window::{Icon, WindowBuilder};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_OK};
     use wry::{
         MemoryUsageLevel, NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows,
         WebViewExtWindows,
@@ -659,6 +734,17 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
         }
     }
 
+    fn info_box(text: &str) {
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                wide(text).as_ptr(),
+                wide("WhatsAppRS").as_ptr(),
+                MB_OK | MB_ICONINFORMATION,
+            )
+        };
+    }
+
     fn error_box(text: &str) {
         unsafe {
             MessageBoxW(
@@ -674,6 +760,20 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
         let base = std::env::var_os("LOCALAPPDATA")
             .map(|d| std::path::PathBuf::from(d).join("WhatsAppRS"));
         let settings_path = base.as_ref().map(|b| b.join("settings.txt"));
+        let args: Vec<String> = std::env::args().collect();
+        let profile = profile_from_args(&args);
+        let profiles_file = base.as_ref().map(|b| b.join("profiles.txt"));
+        let mut profiles = parse_profiles(
+            &profiles_file
+                .as_ref()
+                .and_then(|p| std::fs::read_to_string(p).ok())
+                .unwrap_or_default(),
+        );
+        let title = if profile == "default" {
+            "WhatsAppRS".to_string()
+        } else {
+            format!("WhatsAppRS - {profile}")
+        };
         let mut settings = settings_path
             .as_ref()
             .and_then(|p| std::fs::read_to_string(p).ok())
@@ -707,7 +807,7 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
         let icon =
             Icon::from_rgba(include_bytes!("../../assets/icon64.rgba").to_vec(), 64, 64).ok();
         let window = match WindowBuilder::new()
-            .with_title("WhatsAppRS")
+            .with_title(&title)
             .with_window_icon(icon)
             .with_inner_size(LogicalSize::new(1100.0, 760.0))
             .build(&event_loop)
@@ -747,10 +847,36 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
         }
         let _ = menu.append(&window_menu);
         let _ = menu.append(&calls_menu);
+        // Accounts: every account is its own sign-in in its own window (its own program instance).
+        let accounts_menu = Submenu::new("&Accounts", true);
+        let mut acct_items: Vec<(MenuItem, String)> = Vec::new();
+        for n in &profiles {
+            let label = if *n == profile { format!("{n} (this window)") } else { format!("Open {n}") };
+            let it = MenuItem::new(label, *n != profile, None);
+            let _ = accounts_menu.append(&it);
+            acct_items.push((it, n.clone()));
+        }
+        let add_acct = MenuItem::new("&Add account", true, None);
+        let accts_dir = MenuItem::new("Open accounts &folder", true, None);
+        let _ = accounts_menu.append(&add_acct);
+        let _ = accounts_menu.append(&accts_dir);
+        let help_menu = Submenu::new("&Help", true);
+        let about = MenuItem::new("&About / version", true, None);
+        let updates = MenuItem::new("Check for &updates", true, None);
+        let _ = help_menu.append(&about);
+        let _ = help_menu.append(&updates);
         let _ = menu.append(&privacy_menu);
+        let _ = menu.append(&accounts_menu);
+        let _ = menu.append(&help_menu);
         let _ = unsafe { menu.init_for_hwnd(window.hwnd()) };
 
-        let data_dir = base.as_ref().map(|b| b.join("WebView2-ext"));
+        let data_dir = base.as_ref().map(|b| {
+            if profile == "default" {
+                b.join("WebView2-ext")
+            } else {
+                b.join("profiles").join(&profile).join("WebView2")
+            }
+        });
         let extensions = base.as_ref().map(|b| b.join("extensions"));
         if let Some(dir) = &extensions {
             let _ = std::fs::create_dir_all(dir);
@@ -865,7 +991,7 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
                     let _ = webview.set_memory_usage_level(level);
                 }
                 Event::UserEvent(UserEvent::Saved(p)) => {
-                    window.set_title(&format!("WhatsAppRS - saved: {p}"));
+                    window.set_title(&format!("{title} - saved: {p}"));
                 }
                 Event::UserEvent(ue) => {
                     let id = match ue {
@@ -887,6 +1013,41 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
                     };
                     if id == *reload.id() {
                         let _ = webview.evaluate_script("location.reload()");
+                        return;
+                    }
+                    if id == *add_acct.id() {
+                        let name = next_profile_name(&profiles);
+                        profiles.push(name.clone());
+                        if let Some(f) = &profiles_file {
+                            if let Some(d) = f.parent() {
+                                let _ = std::fs::create_dir_all(d);
+                            }
+                            let _ = std::fs::write(f, profiles[1..].join("\n"));
+                        }
+                        let it = MenuItem::new(format!("Open {name}"), true, None);
+                        let _ = accounts_menu.insert(&it, acct_items.len());
+                        acct_items.push((it, name.clone()));
+                        spawn_profile(&name);
+                        return;
+                    }
+                    if let Some(n) = acct_items.iter().find(|(it, _)| id == *it.id()).map(|(_, n)| n.clone()) {
+                        spawn_profile(&n);
+                        return;
+                    }
+                    if id == *accts_dir.id() {
+                        if let Some(b) = &base {
+                            let d = b.join("profiles");
+                            let _ = std::fs::create_dir_all(&d);
+                            let _ = std::process::Command::new("explorer").arg(&d).spawn();
+                        }
+                        return;
+                    }
+                    if id == *about.id() {
+                        info_box(&format!("WhatsAppRS {}\nAccount: {profile}\n\nUnofficial add-on for WhatsApp Web.\n{REPO_URL}", version_text()));
+                        return;
+                    }
+                    if id == *updates.id() {
+                        win_open_external(REPO_URL);
                         return;
                     }
                     let mut chat_changed = false;
@@ -1040,6 +1201,23 @@ mod tests {
         assert_eq!(unique_path(d, "../../evil.exe", |_| false), PathBuf::from("dl/evil.exe"));
         assert_eq!(unique_path(d, "..", |_| false), PathBuf::from("dl/download"));
         assert_eq!(unique_path(d, "noext", |p| p == Path::new("dl/noext")), PathBuf::from("dl/noext (2)"));
+    }
+
+    #[test]
+    fn profiles() {
+        let a = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(profile_from_args(&a(&["x"])), "default");
+        assert_eq!(profile_from_args(&a(&["x", "--profile", "Work"])), "Work");
+        assert_eq!(profile_from_args(&a(&["x", "--profile", "../evil"])), "default");
+        assert_eq!(clean_profile("  Ana 2 "), Some("Ana 2".into()));
+        assert_eq!(clean_profile("a/b"), None);
+        assert_eq!(clean_profile(""), None);
+        assert_eq!(clean_profile(&"x".repeat(33)), None);
+        assert_eq!(parse_profiles("Work\nwork\n../x\nHome\n"), a(&["default", "Work", "Home"]));
+        assert_eq!(next_profile_name(&a(&["default"])), "Account 2");
+        assert_eq!(next_profile_name(&a(&["default", "account 2"])), "Account 3");
+        assert_ne!(profile_store_id("a"), profile_store_id("b"));
+        assert_eq!(profile_store_id("A"), profile_store_id("a"));
     }
 
     #[test]

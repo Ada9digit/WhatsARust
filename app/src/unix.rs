@@ -75,6 +75,14 @@ fn pick_folder() -> Option<PathBuf> {
     rfd::FileDialog::new().set_title("Where should WhatsAppRS save downloads?").pick_folder()
 }
 
+fn info_box(text: &str) {
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Info)
+        .set_title("WhatsAppRS")
+        .set_description(text)
+        .show();
+}
+
 fn error_box(text: &str) {
     eprintln!("WhatsAppRS: {text}");
     rfd::MessageDialog::new()
@@ -229,6 +237,20 @@ mod call {
 pub fn run() {
     let base = base_dir();
     let settings_path = base.as_ref().map(|b| b.join("settings.txt"));
+    let args: Vec<String> = std::env::args().collect();
+    let profile = profile_from_args(&args);
+    let profiles_file = base.as_ref().map(|b| b.join("profiles.txt"));
+    let mut profiles = parse_profiles(
+        &profiles_file
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .unwrap_or_default(),
+    );
+    let title = if profile == "default" {
+        "WhatsAppRS".to_string()
+    } else {
+        format!("WhatsAppRS - {profile}")
+    };
     let mut settings = settings_path
         .as_ref()
         .and_then(|p| std::fs::read_to_string(p).ok())
@@ -264,7 +286,7 @@ pub fn run() {
 
     let icon = Icon::from_rgba(include_bytes!("../../assets/icon64.rgba").to_vec(), 64, 64).ok();
     let window = match WindowBuilder::new()
-        .with_title("WhatsAppRS")
+        .with_title(&title)
         .with_window_icon(icon.clone())
         .with_inner_size(LogicalSize::new(1100.0, 760.0))
         .build(&event_loop)
@@ -326,13 +348,39 @@ pub fn run() {
     }
     let _ = menu.append(&window_menu);
     let _ = menu.append(&calls_menu);
+    // Accounts: every account is its own sign-in in its own window (its own program instance).
+    let accounts_menu = Submenu::new("&Accounts", true);
+    let mut acct_items: Vec<(MenuItem, String)> = Vec::new();
+    for n in &profiles {
+        let label = if *n == profile { format!("{n} (this window)") } else { format!("Open {n}") };
+        let it = MenuItem::new(label, *n != profile, None);
+        let _ = accounts_menu.append(&it);
+        acct_items.push((it, n.clone()));
+    }
+    let add_acct = MenuItem::new("&Add account", true, None);
+    let accts_dir = MenuItem::new("Open accounts &folder", true, None);
+    let _ = accounts_menu.append(&add_acct);
+    let _ = accounts_menu.append(&accts_dir);
+    let help_menu = Submenu::new("&Help", true);
+    let about = MenuItem::new("&About / version", true, None);
+    let updates = MenuItem::new("Check for &updates", true, None);
+    let _ = help_menu.append(&about);
+    let _ = help_menu.append(&updates);
     let _ = menu.append(&privacy_menu);
+    let _ = menu.append(&accounts_menu);
+    let _ = menu.append(&help_menu);
     #[cfg(target_os = "macos")]
     menu.init_for_nsapp();
     #[cfg(target_os = "linux")]
     let _ = menu.init_for_gtk_window(window.gtk_window(), window.default_vbox());
 
-    let mut context = WebContext::new(base.as_ref().map(|b| b.join("webdata")));
+    let mut context = WebContext::new(base.as_ref().map(|b| {
+        if profile == "default" {
+            b.join("webdata")
+        } else {
+            b.join("profiles").join(&profile).join("webdata")
+        }
+    }));
     let init_script = format!(
         "window.__WAR_INIT = {};\n{}\n{}",
         settings.to_json(),
@@ -350,7 +398,16 @@ pub fn run() {
             }
         }),
     };
-    let builder = WebViewBuilder::new_with_web_context(&mut context)
+    let builder = WebViewBuilder::new_with_web_context(&mut context);
+    // macOS has no data folder option: each non-default account gets its own WebKit data store (macOS 14+).
+    #[cfg(target_os = "macos")]
+    let builder = if profile == "default" {
+        builder
+    } else {
+        use wry::WebViewBuilderExtDarwin;
+        builder.with_data_store_identifier(profile_store_id(&profile))
+    };
+    let builder = builder
         .with_url(HOME)
         .with_ipc_handler(|req| {
             if let Some((t, b)) = parse_notify(req.body()) {
@@ -418,7 +475,7 @@ pub fn run() {
                 }
             }
             Event::UserEvent(UserEvent::Saved(p)) => {
-                window.set_title(&format!("WhatsAppRS - saved: {p}"));
+                window.set_title(&format!("{title} - saved: {p}"));
             }
             Event::UserEvent(ue) => {
                 let id = match ue {
@@ -436,6 +493,41 @@ pub fn run() {
                 };
                 if id == *reload.id() {
                     let _ = webview.evaluate_script("location.reload()");
+                    return;
+                }
+                if id == *add_acct.id() {
+                    let name = next_profile_name(&profiles);
+                    profiles.push(name.clone());
+                    if let Some(f) = &profiles_file {
+                        if let Some(d) = f.parent() {
+                            let _ = std::fs::create_dir_all(d);
+                        }
+                        let _ = std::fs::write(f, profiles[1..].join("\n"));
+                    }
+                    let it = MenuItem::new(format!("Open {name}"), true, None);
+                    let _ = accounts_menu.insert(&it, acct_items.len());
+                    acct_items.push((it, name.clone()));
+                    spawn_profile(&name);
+                    return;
+                }
+                if let Some(n) = acct_items.iter().find(|(it, _)| id == *it.id()).map(|(_, n)| n.clone()) {
+                    spawn_profile(&n);
+                    return;
+                }
+                if id == *accts_dir.id() {
+                    if let Some(b) = &base {
+                        let d = b.join("profiles");
+                        let _ = std::fs::create_dir_all(&d);
+                        open_path(&d);
+                    }
+                    return;
+                }
+                if id == *about.id() {
+                    info_box(&format!("WhatsAppRS {}\nAccount: {profile}\n\nUnofficial add-on for WhatsApp Web.\n{REPO_URL}", version_text()));
+                    return;
+                }
+                if id == *updates.id() {
+                    open_external(REPO_URL);
                     return;
                 }
                 if id == *diag.id() {

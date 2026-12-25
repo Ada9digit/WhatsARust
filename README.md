@@ -25,6 +25,7 @@
 | **Settings inside the call window** | The small gear in the call window's top-right corner opens the same call options (on top, slide, blur, save diagnostics). |
 | **Downloads** | Files go to your Downloads folder by default. **Window > Download folder...** picks another one, **Window > Open download folder** opens it, and the title bar shows the path of the last saved file. Existing names are never overwritten (`file (2).pdf`). |
 | **Notifications** | **Window > Notifications** (on by default) lets WhatsApp Web show desktop notifications. Windows may still need notifications allowed in its own settings. Turning it off blocks new requests; one already granted can be revoked in Windows notification settings. |
+| **Several accounts** | **Accounts > Add account** creates "Account 2", "Account 3", ... and opens each in its own window with its own sign-in (scan the QR code once per account). **Accounts > Open ...** reopens one; the window title shows which account it is. **Accounts > Open accounts folder** shows where the sign-in data lives: delete a folder there (and its line in `profiles.txt`) to remove an account. Settings, download folder and menu choices are shared by all accounts. |
 | **Privacy blur** | Blurs contact names, contact photos, media, chat previews and message text, each on its own. Menu: **Privacy blur**. Hover over a blurred item to reveal it. |
 | **Remembers your choices** | Your menu settings are saved between runs. |
 | **Links open in your browser** | Anything that is not WhatsApp opens in your default browser, not inside the app. |
@@ -61,7 +62,15 @@ Differences from Windows:
 - The call window keeps the normal system title bar (move and resize like any window). It still opens in the bottom-right corner and can stay on top. Its options are in the main window's **Calls** menu.
 - **Slide to the side** is Windows-only for now.
 - The page is rendered by the system WebKit (WebKitGTK / WKWebView), not Chromium. Some WhatsApp Web features, such as voice and video calls, may behave differently or not work at all in WebKit.
+- Several accounts: on macOS each extra account needs macOS 14 or newer (older systems share one sign-in). Linux and Windows have no such limit.
 - Data is stored in `~/.local/share/WhatsAppRS` (Linux) or `~/Library/Application Support/WhatsAppRS` (macOS). Extensions are Windows-only.
+
+## Check version and update
+
+- **Version:** **Help > About / version** shows the version and the build it came from (the first 7 characters of the commit).
+- **Check for updates:** **Help > Check for updates** opens this page. The app does not check the internet by itself.
+- **Update:** run the install command for your system again (Windows `curl.exe ...`, Linux `curl ...`, macOS: download the new zip). Your sign-in and settings stay, because they are stored outside the program file.
+- **Latest builds:** the Actions tab of this repository, or the files in `app/bin/`.
 
 ## Good to know
 
