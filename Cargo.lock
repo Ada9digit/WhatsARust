@@ -2578,6 +2578,7 @@ name = "whatsapprs-app"
 version = "0.1.0"
 dependencies = [
  "muda",
+ "objc2",
  "rfd",
  "tao",
  "windows-sys 0.61.2",

@@ -210,6 +210,9 @@ mod call {
             };
             match built {
                 Ok(wv) => {
+                    #[cfg(target_os = "macos")]
+                    let inner = objc2::rc::Retained::into_super(wv.webview());
+                    #[cfg(target_os = "linux")]
                     let inner = wv.webview();
                     POPUP.with(|p| *p.borrow_mut() = Some(wv));
                     NewWindowResponse::Create { webview: inner }
