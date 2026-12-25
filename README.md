@@ -2,10 +2,10 @@
 
 # WhatsAppRS
 
-**WhatsApp Web in its own small Windows window, with always-on-top and privacy blur.**
+**WhatsApp Web in its own small window for Windows, Linux and macOS, with always-on-top and privacy blur.**
 
 [![Build](https://github.com/Ada9digit/WhatsAppRS/actions/workflows/build.yml/badge.svg)](https://github.com/Ada9digit/WhatsAppRS/actions/workflows/build.yml)
-![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6) ![Linux](https://img.shields.io/badge/Linux-x64-FCC624) ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
 ## What this is (honestly)
@@ -42,6 +42,26 @@ WhatsAppRS.exe
 To update, run the same two lines again. To uninstall, delete `WhatsAppRS.exe` and the folder `%LOCALAPPDATA%\WhatsAppRS`.
 
 Needs Windows 10 or 11 (64-bit) and the WebView2 Runtime. If Windows says it is missing, install the "Evergreen" runtime from Microsoft.
+
+### Linux and macOS (new, untested on real machines)
+
+CI builds both, but a person has not run them yet. Expect rough edges and please open an issue.
+
+**Linux (x64).** Needs WebKitGTK 4.1 (Debian/Ubuntu: `sudo apt install libwebkit2gtk-4.1-0`), `notify-send` for notifications (package `libnotify-bin`) and `xdg-open`.
+
+```sh
+curl -L -o WhatsAppRS "https://raw.githubusercontent.com/Ada9digit/WhatsAppRS/main/app/bin/WhatsAppRS-linux-x86_64"
+chmod +x WhatsAppRS && ./WhatsAppRS
+```
+
+**macOS (Apple Silicon, macOS 11+).** Download `WhatsAppRS-macos-arm64.zip` from `app/bin/` (or the Releases page), unzip, and open `WhatsAppRS.app`. It is not notarized: the first time, right-click the app, choose Open, then confirm (or allow it in System Settings > Privacy & Security). Allow camera and microphone when asked.
+
+Differences from Windows:
+
+- The call window keeps the normal system title bar (move and resize like any window). It still opens in the bottom-right corner and can stay on top. Its options are in the main window's **Calls** menu.
+- **Slide to the side** is Windows-only for now.
+- The page is rendered by the system WebKit (WebKitGTK / WKWebView), not Chromium. Some WhatsApp Web features, such as voice and video calls, may behave differently or not work at all in WebKit.
+- Data is stored in `~/.local/share/WhatsAppRS` (Linux) or `~/Library/Application Support/WhatsAppRS` (macOS). Extensions are Windows-only.
 
 ## Good to know
 

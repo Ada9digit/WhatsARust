@@ -167,6 +167,7 @@ fn unique_path(
     first
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 /// Where a docked window rests: the x of its left edge, given the monitor work area.
 /// Returns `(shown_x, hidden_x, left_side)`.
 fn dock_positions(
@@ -184,6 +185,7 @@ fn dock_positions(
     }
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 /// One animation step of `cur` toward `target`: a third of the distance, at least 1 px.
 fn slide_step(cur: i32, target: i32) -> i32 {
     let d = target - cur;
@@ -960,9 +962,10 @@ fn main() {
 }
 
 #[cfg(not(windows))]
+mod unix;
+#[cfg(not(windows))]
 fn main() {
-    eprintln!("WhatsAppRS only runs on Windows.");
-    std::process::exit(1);
+    unix::run();
 }
 
 #[cfg(test)]

@@ -24,3 +24,39 @@ jobs:
         with:
           generate_release_notes: true
           files: dist/WhatsAppRS.exe
+
+  release-unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            out: WhatsAppRS-linux-x86_64
+          - os: macos-latest
+            out: WhatsAppRS-macos-arm64.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev
+      - name: Build
+        run: cargo build --workspace --release --locked
+      - name: Package
+        run: |
+          mkdir -p dist
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            cp target/release/whatsapprs-app dist/${{ matrix.out }}
+          else
+            APP=build/WhatsAppRS.app
+            mkdir -p "$APP/Contents/MacOS"
+            cp target/release/whatsapprs-app "$APP/Contents/MacOS/WhatsAppRS"
+            printf '%s' '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleName</key><string>WhatsAppRS</string><key>CFBundleIdentifier</key><string>io.github.ada9digit.whatsapprs</string><key>CFBundleExecutable</key><string>WhatsAppRS</string><key>CFBundlePackageType</key><string>APPL</string><key>NSHighResolutionCapable</key><true/><key>NSCameraUsageDescription</key><string>WhatsApp video calls need your camera.</string><key>NSMicrophoneUsageDescription</key><string>WhatsApp calls need your microphone.</string></dict></plist>' > "$APP/Contents/Info.plist"
+            codesign --force --deep -s - "$APP"
+            ditto -c -k --keepParent "$APP" dist/${{ matrix.out }}
+          fi
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: dist/${{ matrix.out }}

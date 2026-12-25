@@ -35,6 +35,7 @@
   function ensure() {
     const root = document.documentElement;
     if (!root) return;
+    if (window.__WAR_NATIVE) return; // Linux/macOS: the window has its own title bar and the settings are in the app menu
     if (!document.getElementById("war-drag")) {
       const d = document.createElement("div");
       d.id = "war-drag";
