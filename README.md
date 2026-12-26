@@ -8,6 +8,10 @@
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6) ![Linux](https://img.shields.io/badge/Linux-x64-FCC624) ![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-000000)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
+<p align="center"><img src="docs/screenshot.png" width="760" alt="WhatsAppRS window (names and messages replaced for privacy)"></p>
+
+*Screenshot on Windows. Names, photos and messages are replaced with placeholders.*
+
 ## What this is (honestly)
 
 - **An unofficial add-on for WhatsApp Web.** Not made by, affiliated with or endorsed by WhatsApp or Meta. "WhatsApp" is their trademark.
