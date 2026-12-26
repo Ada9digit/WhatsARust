@@ -12,6 +12,10 @@
 
 *Screenshot on Windows. Names, photos and messages are replaced with placeholders.*
 
+<p align="center"><img src="docs/screenshot-blur.png" width="760" alt="Same window with Privacy blur on"></p>
+
+*The same window with Privacy blur on: names, photos and message text are blurred (an illustration made from the screenshot above; the real filter is applied by the page).*
+
 ## What this is (honestly)
 
 - **An unofficial add-on for WhatsApp Web.** Not made by, affiliated with or endorsed by WhatsApp or Meta. "WhatsApp" is their trademark.
