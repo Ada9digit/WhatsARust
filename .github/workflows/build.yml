@@ -40,13 +40,15 @@ jobs:
           cargo build --workspace --release --locked
           New-Item -ItemType Directory -Force app/bin | Out-Null
           Copy-Item target/release/whatsapprs-app.exe app/bin/WhatsAppRS.exe -Force
+          $h = (Get-FileHash app/bin/WhatsAppRS.exe -Algorithm SHA256).Hash.ToLower()
+          "source=$env:GITHUB_SHA`nsha256=$h" | Set-Content -NoNewline -Encoding ascii app/bin/WhatsAppRS.exe.info
       - name: Commit compiled executable
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: pwsh
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f app/bin/WhatsAppRS.exe
+          git add -f app/bin/WhatsAppRS.exe app/bin/WhatsAppRS.exe.info
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
             git commit -m "Build Windows executable [skip ci]"
@@ -95,6 +97,7 @@ jobs:
           mkdir -p app/bin
           cp target/release/whatsapprs-app app/bin/${{ matrix.out }}
           chmod +x app/bin/${{ matrix.out }}
+          printf 'source=%s\nsha256=%s\n' "$GITHUB_SHA" "$(sha256sum app/bin/${{ matrix.out }} | cut -d' ' -f1)" > app/bin/${{ matrix.out }}.info
       - name: Package (macOS .app, ad-hoc signed)
         if: runner.os == 'macOS'
         run: |
@@ -120,11 +123,14 @@ jobs:
           PLIST
           codesign --force --deep -s - "$APP"
           ditto -c -k --keepParent "$APP" app/bin/${{ matrix.out }}
+          printf 'source=%s\nsha256=%s\n' "$GITHUB_SHA" "$(shasum -a 256 app/bin/${{ matrix.out }} | cut -d' ' -f1)" > app/bin/${{ matrix.out }}.info
       - name: Upload build artifact
         uses: actions/upload-artifact@v7
         with:
           name: WhatsAppRS-${{ matrix.os }}
-          path: app/bin/${{ matrix.out }}
+          path: |
+            app/bin/${{ matrix.out }}
+            app/bin/${{ matrix.out }}.info
           if-no-files-found: error
           retention-days: 30
       - name: Commit compiled app
@@ -132,7 +138,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f app/bin/${{ matrix.out }}
+          git add -f app/bin/${{ matrix.out }} app/bin/${{ matrix.out }}.info
           if ! git diff --cached --quiet; then
             git commit -m "Build ${{ matrix.name }} app [skip ci]"
             for i in 1 2 3 4 5; do

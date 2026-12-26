@@ -26,6 +26,7 @@ enum UserEvent {
     Menu(MenuId),
     Call(u32),
     Saved(String),
+    Update(UpdateStep),
 }
 
 static NOTIFY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
@@ -73,6 +74,16 @@ fn toast(title: &str, body: &str) {
 
 fn pick_folder() -> Option<PathBuf> {
     rfd::FileDialog::new().set_title("Where should WhatsAppRS save downloads?").pick_folder()
+}
+
+fn ask_yes_no(text: &str) -> bool {
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Info)
+        .set_title("WhatsAppRS update")
+        .set_description(text)
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show()
+        == rfd::MessageDialogResult::Yes
 }
 
 fn info_box(text: &str) {
@@ -235,6 +246,7 @@ mod call {
 }
 
 pub fn run() {
+    updater::cleanup_old();
     let base = base_dir();
     let settings_path = base.as_ref().map(|b| b.join("settings.txt"));
     let args: Vec<String> = std::env::args().collect();
@@ -277,6 +289,7 @@ pub fn run() {
 
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let call_proxy = Mutex::new(event_loop.create_proxy());
+    let upd_proxy = event_loop.create_proxy();
     let proxy = Mutex::new(event_loop.create_proxy());
     MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| {
         if let Ok(p) = proxy.lock() {
@@ -477,10 +490,27 @@ pub fn run() {
             Event::UserEvent(UserEvent::Saved(p)) => {
                 window.set_title(&format!("{title} - saved: {p}"));
             }
+            Event::UserEvent(UserEvent::Update(step)) => match step {
+                UpdateStep::Info(t) => info_box(&t),
+                UpdateStep::Offer { source, sha256 } => {
+                    if ask_yes_no(&offer_text(&source)) {
+                        let p = upd_proxy.clone();
+                        start_install(sha256, move |s| {
+                            let _ = p.send_event(UserEvent::Update(s));
+                        });
+                    }
+                }
+                UpdateStep::Installed => {
+                    info_box("Updated. WhatsAppRS restarts now.");
+                    updater::relaunch();
+                    *control_flow = ControlFlow::Exit;
+                }
+                UpdateStep::Failed(e) => info_box(&format!("The update failed: {e}")),
+            },
             Event::UserEvent(ue) => {
                 let id = match ue {
                     UserEvent::Menu(id) => id,
-                    UserEvent::Saved(_) => return,
+                    UserEvent::Saved(_) | UserEvent::Update(_) => return,
                     UserEvent::Call(9) => {
                         call::close();
                         return;
@@ -527,7 +557,10 @@ pub fn run() {
                     return;
                 }
                 if id == *updates.id() {
-                    open_external(REPO_URL);
+                    let p = upd_proxy.clone();
+                    start_check(move |s| {
+                        let _ = p.send_event(UserEvent::Update(s));
+                    });
                     return;
                 }
                 if id == *diag.id() {

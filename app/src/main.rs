@@ -45,6 +45,49 @@ fn version_text() -> String {
     }
 }
 
+
+mod updater;
+
+/// Progress messages from the update threads to the window.
+#[derive(Debug)]
+enum UpdateStep {
+    Info(String),
+    Offer { source: String, sha256: String },
+    Installed,
+    Failed(String),
+}
+
+/// Ask GitHub whether a newer build is published (in a background thread).
+fn start_check(tx: impl Fn(UpdateStep) + Send + 'static) {
+    std::thread::spawn(move || {
+        tx(match updater::check() {
+            Ok(updater::Check::Newer { source, sha256 }) => UpdateStep::Offer { source, sha256 },
+            Ok(updater::Check::Current) => UpdateStep::Info(format!("You have the latest version ({}).", version_text())),
+            Ok(updater::Check::DevBuild) => UpdateStep::Info(
+                "This copy was not built by GitHub, so it cannot be compared. Install a published build to get updates.".into(),
+            ),
+            Err(e) => UpdateStep::Info(e),
+        })
+    });
+}
+
+fn start_install(sha256: String, tx: impl Fn(UpdateStep) + Send + 'static) {
+    std::thread::spawn(move || {
+        tx(match updater::install(&sha256) {
+            Ok(()) => UpdateStep::Installed,
+            Err(e) => UpdateStep::Failed(e),
+        })
+    });
+}
+
+fn offer_text(source: &str) -> String {
+    format!(
+        "A newer build is available (commit {}). You have {}.\n\nDownload and install it now? The app restarts afterwards.",
+        &source[..source.len().min(7)],
+        version_text()
+    )
+}
+
 const REPO_URL: &str = "https://github.com/Ada9digit/WhatsAppRS";
 
 // ---- accounts (profiles): each one has its own sign-in, kept in its own folder ----
@@ -670,7 +713,7 @@ mod win {
     use tao::event_loop::{ControlFlow, EventLoopBuilder};
     use tao::platform::windows::WindowExtWindows;
     use tao::window::{Icon, WindowBuilder};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_ICONINFORMATION, MB_OK};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, IDYES, MB_ICONERROR, MB_ICONINFORMATION, MB_ICONQUESTION, MB_OK, MB_YESNO};
     use wry::{
         MemoryUsageLevel, NewWindowResponse, WebContext, WebViewBuilder, WebViewBuilderExtWindows,
         WebViewExtWindows,
@@ -681,6 +724,7 @@ mod win {
         Menu(MenuId),
         Call(u32),
         Saved(String),
+        Update(UpdateStep),
     }
 
     fn wide(s: &str) -> Vec<u16> {
@@ -734,6 +778,17 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
         }
     }
 
+    fn ask_yes_no(text: &str) -> bool {
+        unsafe {
+            MessageBoxW(
+                std::ptr::null_mut(),
+                wide(text).as_ptr(),
+                wide("WhatsAppRS update").as_ptr(),
+                MB_YESNO | MB_ICONQUESTION,
+            ) == IDYES
+        }
+    }
+
     fn info_box(text: &str) {
         unsafe {
             MessageBoxW(
@@ -759,6 +814,7 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
     pub fn run() {
         let base = std::env::var_os("LOCALAPPDATA")
             .map(|d| std::path::PathBuf::from(d).join("WhatsAppRS"));
+        updater::cleanup_old();
         let settings_path = base.as_ref().map(|b| b.join("settings.txt"));
         let args: Vec<String> = std::env::args().collect();
         let profile = profile_from_args(&args);
@@ -797,6 +853,7 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
 
         let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
         let call_proxy = Mutex::new(event_loop.create_proxy());
+        let upd_proxy = event_loop.create_proxy();
         let proxy = Mutex::new(event_loop.create_proxy());
         MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |e: MenuEvent| {
             if let Ok(p) = proxy.lock() {
@@ -993,10 +1050,27 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
                 Event::UserEvent(UserEvent::Saved(p)) => {
                     window.set_title(&format!("{title} - saved: {p}"));
                 }
+                Event::UserEvent(UserEvent::Update(step)) => match step {
+                    UpdateStep::Info(t) => info_box(&t),
+                    UpdateStep::Offer { source, sha256 } => {
+                        if ask_yes_no(&offer_text(&source)) {
+                            let p = upd_proxy.clone();
+                            start_install(sha256, move |s| {
+                                let _ = p.send_event(UserEvent::Update(s));
+                            });
+                        }
+                    }
+                    UpdateStep::Installed => {
+                        info_box("Updated. WhatsAppRS restarts now.");
+                        updater::relaunch();
+                        *control_flow = ControlFlow::Exit;
+                    }
+                    UpdateStep::Failed(e) => info_box(&format!("The update failed: {e}")),
+                },
                 Event::UserEvent(ue) => {
                     let id = match ue {
                         UserEvent::Menu(id) => id,
-                        UserEvent::Saved(_) => return,
+                        UserEvent::Saved(_) | UserEvent::Update(_) => return,
                         UserEvent::Call(4) => {
                             call::request_diag();
                             return;
@@ -1047,7 +1121,10 @@ $n=[Windows.UI.Notifications.ToastNotification]::new($x);\
                         return;
                     }
                     if id == *updates.id() {
-                        win_open_external(REPO_URL);
+                        let p = upd_proxy.clone();
+                        start_check(move |s| {
+                            let _ = p.send_event(UserEvent::Update(s));
+                        });
                         return;
                     }
                     let mut chat_changed = false;

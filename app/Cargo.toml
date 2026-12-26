@@ -6,6 +6,9 @@ description = "WhatsAppRS standalone window: WhatsApp Web in WebView2 with priva
 license = "MIT"
 publish = false
 
+[dependencies]
+sha2 = "0.10"
+
 [target.'cfg(windows)'.dependencies]
 wry = "0.58"
 tao = "0.38"
